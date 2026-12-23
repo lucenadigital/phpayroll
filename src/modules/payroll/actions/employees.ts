@@ -1,0 +1,68 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { db, employees, employeeDeductions } from '../db';
+import { getOrCreateDefaultOrg } from '../db/bootstrap';
+
+const employeeSchema = z.object({
+  employeeCode: z.string().min(1, 'Employee ID code is required'),
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
+  sssNo: z.string().optional(),
+  philhealthNo: z.string().optional(),
+  pagibigNo: z.string().optional(),
+  tin: z.string().optional(),
+});
+
+const deductionSchema = z.object({
+  employeeId: z.string().uuid(),
+  label: z.string().min(2, 'Label is required'),
+  deductionType: z.enum(['ONE_TIME', 'INSTALLMENT']),
+  amountPerCutoff: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Invalid amount'),
+  totalBalance: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Invalid amount'),
+});
+
+export async function createEmployee(formData: FormData) {
+  const org = await getOrCreateDefaultOrg();
+  const parsed = employeeSchema.parse({
+    employeeCode: formData.get('employeeCode'),
+    firstName: formData.get('firstName'),
+    lastName: formData.get('lastName'),
+    sssNo: formData.get('sssNo') || '',
+    philhealthNo: formData.get('philhealthNo') || '',
+    pagibigNo: formData.get('pagibigNo') || '',
+    tin: formData.get('tin') || '',
+  });
+
+  await db.insert(employees).values({
+    organizationId: org.id,
+    ...parsed,
+  });
+
+  revalidatePath('/employees');
+}
+
+export async function addEmployeeDeduction(formData: FormData) {
+  const type = (formData.get('deductionType') as 'ONE_TIME' | 'INSTALLMENT') || 'ONE_TIME';
+  const amount = String(formData.get('amountPerCutoff') || '0');
+  const total = type === 'ONE_TIME' ? amount : String(formData.get('totalBalance') || amount);
+
+  const parsed = deductionSchema.parse({
+    employeeId: formData.get('employeeId'),
+    label: formData.get('label'),
+    deductionType: type,
+    amountPerCutoff: amount,
+    totalBalance: total,
+  });
+
+  await db.insert(employeeDeductions).values({
+    employeeId: parsed.employeeId,
+    label: parsed.label,
+    deductionType: parsed.deductionType,
+    amountPerCutoff: parsed.amountPerCutoff,
+    remainingBalance: parsed.totalBalance,
+  });
+
+  revalidatePath('/employees');
+}

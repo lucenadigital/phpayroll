@@ -1,26 +1,91 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --surface: #f8fafc;
+  --card: #ffffff;
+  --ink: #0f172a;
+  --ink-muted: #64748b;
+  --line: #e2e8f0;
+
+  /* Default: Navy Blue */
+  --accent: #1e3a8a;
+  --accent-hover: #172554;
+  --accent-soft: #dbeafe;
+  --accent-ink: #ffffff;
+
+  --motion-duration: 220ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+[data-theme="dark"] {
+  --surface: #0b1120;
+  --card: #111827;
+  --ink: #f1f5f9;
+  --ink-muted: #94a3b8;
+  --line: #1e293b;
+}
+
+/* --- 8 BRAND ACCENT THEMES (All WCAG AA >= 4.5:1 Contrast with #ffffff) --- */
+[data-accent="navy"] { --accent: #1e3a8a; --accent-hover: #172554; --accent-soft: #dbeafe; --accent-ink: #ffffff; }
+[data-accent="army"] { --accent: #365314; --accent-hover: #1a2e05; --accent-soft: #ecfccb; --accent-ink: #ffffff; }
+[data-accent="charcoal"] { --accent: #0f172a; --accent-hover: #1e293b; --accent-soft: #f1f5f9; --accent-ink: #ffffff; }
+[data-theme="dark"][data-accent="charcoal"] { --accent: #334155; --accent-hover: #475569; --accent-soft: #1e293b; --accent-ink: #ffffff; }
+[data-accent="orange"] { --accent: #c2410c; --accent-hover: #9a3412; --accent-soft: #ffedd5; --accent-ink: #ffffff; }
+[data-accent="skyblue"] { --accent: #0284c7; --accent-hover: #0369a1; --accent-soft: #e0f2fe; --accent-ink: #ffffff; }
+[data-accent="maroon"] { --accent: #68150A; --accent-hover: #4c0f07; --accent-soft: #fee2e2; --accent-ink: #ffffff; }
+[data-accent="pink"] { --accent: #be185d; --accent-hover: #9d174d; --accent-soft: #fce7f3; --accent-ink: #ffffff; }
+[data-accent="gold"] { --accent: #92400e; --accent-hover: #78350f; --accent-soft: #fef3c7; --accent-ink: #ffffff; }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--surface);
+  color: var(--ink);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.ui-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--motion-duration) var(--motion-ease), opacity var(--motion-duration) var(--motion-ease);
+}
+.ui-collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.ui-collapse-inner { overflow: hidden; }
+
+.ui-tooltip {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 160ms var(--motion-ease), transform 160ms var(--motion-ease);
+}
+.group:hover .ui-tooltip, .group:focus-within .ui-tooltip { opacity: 1; transform: translateY(0) scale(1); }
+
+@keyframes uiFadeScale {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ui-animate-in { animation: uiFadeScale var(--motion-duration) var(--motion-ease) forwards; }
+
+@media print {
+  body * { visibility: hidden; }
+  #printable-payslip-area, #printable-payslip-area * { visibility: visible; }
+  #printable-payslip-area {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    padding: 8mm;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
 }

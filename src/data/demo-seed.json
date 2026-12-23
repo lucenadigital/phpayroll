@@ -1,0 +1,103 @@
+{
+  "holidays": [
+    { "holidayDate": "2026-12-25", "name": "Christmas Day", "holidayType": "REGULAR" },
+    { "holidayDate": "2026-12-30", "name": "Rizal Day", "holidayType": "REGULAR" }
+  ],
+  "companies": [
+    {
+      "name": "Quezon Retail & Logistics Corp",
+      "address": "Lucena City, Quezon",
+      "sites": [
+        { "siteName": "Store A - Main Warehouse", "dailyRate": "645.00", "effectiveDate": "2026-12-01", "requiredStaffPerShift": 2 },
+        { "siteName": "Store B - South Parking", "dailyRate": "580.00", "effectiveDate": "2026-12-01", "requiredStaffPerShift": 2 },
+        { "siteName": "Store C - Mall Annex", "dailyRate": "620.00", "effectiveDate": "2026-12-01", "requiredStaffPerShift": 2 }
+      ]
+    }
+  ],
+  "employees": [
+    {
+      "employeeCode": "SG-101",
+      "firstName": "Ricardo",
+      "lastName": "Dalisay",
+      "sssNo": "34-1019283-4",
+      "philhealthNo": "02-112233445-1",
+      "pagibigNo": "1210-1001-2001",
+      "deductions": [
+        { "label": "Vale Cash Advance", "deductionType": "ONE_TIME", "amountPerCutoff": "500.00", "remainingBalance": "500.00" }
+      ],
+      "shifts": [
+        { "siteName": "Store A - Main Warehouse", "shiftStart": "2026-12-23T19:00:00+08:00", "shiftEnd": "2026-12-24T07:00:00+08:00" },
+        { "siteName": "Store A - Main Warehouse", "shiftStart": "2026-12-24T19:00:00+08:00", "shiftEnd": "2026-12-25T07:00:00+08:00" }
+      ]
+    },
+    {
+      "employeeCode": "SG-102",
+      "firstName": "Bernardo",
+      "lastName": "Carpio",
+      "sssNo": "34-2029384-5",
+      "philhealthNo": "02-223344556-2",
+      "pagibigNo": "1210-1001-2002",
+      "deductions": [
+        { "label": "Uniform Set Installment", "deductionType": "INSTALLMENT", "amountPerCutoff": "250.00", "remainingBalance": "1500.00" }
+      ],
+      "shifts": [
+        { "siteName": "Store A - Main Warehouse", "shiftStart": "2026-12-23T19:00:00+08:00", "shiftEnd": "2026-12-24T07:00:00+08:00" },
+        { "siteName": "Store B - South Parking", "shiftStart": "2026-12-25T19:00:00+08:00", "shiftEnd": "2026-12-26T07:00:00+08:00" }
+      ]
+    },
+    {
+      "employeeCode": "SG-103",
+      "firstName": "Mateo",
+      "lastName": "Macapagal",
+      "sssNo": "34-3039485-6",
+      "philhealthNo": "02-334455667-3",
+      "pagibigNo": "1210-1001-2003",
+      "deductions": [],
+      "shifts": [
+        { "siteName": "Store B - South Parking", "shiftStart": "2026-12-23T19:00:00+08:00", "shiftEnd": "2026-12-24T07:00:00+08:00" },
+        { "siteName": "Store B - South Parking", "shiftStart": "2026-12-24T19:00:00+08:00", "shiftEnd": "2026-12-25T07:00:00+08:00" }
+      ]
+    },
+    {
+      "employeeCode": "SG-104",
+      "firstName": "Danilo",
+      "lastName": "Magtanggol",
+      "sssNo": "34-4049586-7",
+      "philhealthNo": "02-445566778-4",
+      "pagibigNo": "1210-1001-2004",
+      "deductions": [
+        { "label": "Medical / Neuro Exam", "deductionType": "INSTALLMENT", "amountPerCutoff": "200.00", "remainingBalance": "800.00" }
+      ],
+      "shifts": [
+        { "siteName": "Store B - South Parking", "shiftStart": "2026-12-23T19:00:00+08:00", "shiftEnd": "2026-12-24T07:00:00+08:00" }
+      ]
+    },
+    {
+      "employeeCode": "SG-105",
+      "firstName": "Rowena",
+      "lastName": "Bautista",
+      "sssNo": "34-5059687-8",
+      "philhealthNo": "02-556677889-5",
+      "pagibigNo": "1210-1001-2005",
+      "deductions": [],
+      "shifts": [
+        { "siteName": "Store C - Mall Annex", "shiftStart": "2026-12-23T19:00:00+08:00", "shiftEnd": "2026-12-24T07:00:00+08:00" },
+        { "siteName": "Store C - Mall Annex", "shiftStart": "2026-12-25T19:00:00+08:00", "shiftEnd": "2026-12-26T07:00:00+08:00" }
+      ]
+    },
+    {
+      "employeeCode": "SG-106",
+      "firstName": "Crisostomo",
+      "lastName": "Ibarra",
+      "sssNo": "34-6069788-9",
+      "philhealthNo": "02-667788990-6",
+      "pagibigNo": "1210-1001-2006",
+      "deductions": [
+        { "label": "Vale Emergency", "deductionType": "ONE_TIME", "amountPerCutoff": "300.00", "remainingBalance": "300.00" }
+      ],
+      "shifts": [
+        { "siteName": "Store C - Mall Annex", "shiftStart": "2026-12-23T19:00:00+08:00", "shiftEnd": "2026-12-24T07:00:00+08:00" }
+      ]
+    }
+  ]
+}
