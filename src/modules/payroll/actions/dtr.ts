@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { and, desc, eq, lte } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, dtrEntries, siteRateCards } from '../db';
+import { db, dtrEntries, siteRateCards, employees, clientSites } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
 
 const dtrSchema = z.object({
@@ -23,6 +23,23 @@ export async function createDtrEntry(formData: FormData) {
     shiftEnd: formData.get('shiftEnd'),
     isRestDay: formData.get('isRestDay') === 'on',
   });
+
+  // Verify both employee and site belong to the caller's organization
+  const [emp] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.id, parsed.employeeId), eq(employees.organizationId, org.id)))
+    .limit(1);
+
+  const [site] = await db
+    .select({ id: clientSites.id })
+    .from(clientSites)
+    .where(and(eq(clientSites.id, parsed.siteId), eq(clientSites.organizationId, org.id)))
+    .limit(1);
+
+  if (!emp || !site) {
+    throw new Error('Selected employee or site does not belong to your organization.');
+  }
 
   // Interpret datetime-local input in Asia/Manila (+08:00)
   const startDateObj = new Date(`${parsed.shiftStart}:00+08:00`);
@@ -51,7 +68,6 @@ export async function createDtrEntry(formData: FormData) {
     throw new Error('This site has no Rate Card configured yet.');
   }
 
-
   await db.insert(dtrEntries).values({
     organizationId: org.id,
     employeeId: parsed.employeeId,
@@ -69,14 +85,25 @@ export async function createDtrEntry(formData: FormData) {
 }
 
 export async function toggleDtrStatus(id: string, current: 'DRAFT' | 'APPROVED') {
+  const org = await getOrCreateDefaultOrg();
   const next = current === 'APPROVED' ? 'DRAFT' : 'APPROVED';
-  await db.update(dtrEntries).set({ status: next }).where(eq(dtrEntries.id, id));
+
+  await db
+    .update(dtrEntries)
+    .set({ status: next })
+    .where(and(eq(dtrEntries.id, id), eq(dtrEntries.organizationId, org.id)));
+
   revalidatePath('/dtr');
   revalidatePath('/payroll');
 }
 
 export async function deleteDtrEntry(id: string) {
-  await db.delete(dtrEntries).where(eq(dtrEntries.id, id));
+  const org = await getOrCreateDefaultOrg();
+
+  await db
+    .delete(dtrEntries)
+    .where(and(eq(dtrEntries.id, id), eq(dtrEntries.organizationId, org.id)));
+
   revalidatePath('/dtr');
   revalidatePath('/payroll');
 }

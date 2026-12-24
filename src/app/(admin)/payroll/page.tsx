@@ -80,7 +80,7 @@ export default async function PayrollPage({ searchParams }: PageProps) {
 
   // Compute all employees in this cutoff once
   const allComputed: BatchPayRow[] = roster
-    .map((emp) => {
+    .map((emp): BatchPayRow | null => {
       const empDtrs = cutoffDtrs.filter((d) => d.employeeId === emp.id);
       if (empDtrs.length === 0) return null;
 
@@ -140,9 +140,11 @@ export default async function PayrollPage({ searchParams }: PageProps) {
         pagibigNo: emp.pagibigNo ?? undefined,
         totalEmployerShare,
         ...calc,
+        allowances: calc.allowances ?? [],
       };
     })
     .filter((x): x is BatchPayRow => x !== null);
+
   const guardOptions = roster.map((g) => {
     const empSiteIds = new Set(cutoffDtrs.filter((d) => d.employeeId === g.id).map((d) => d.siteId));
     const siteNames = sites.filter((s) => empSiteIds.has(s.id)).map((s) => s.siteName);

@@ -1,9 +1,7 @@
-
-
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { db, users, sessions } from '../db';
 
 const COOKIE_NAME = 'phpayroll_session';
@@ -50,7 +48,7 @@ export async function getCurrentUser() {
     .select({ user: users })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)))
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sql`now()`), eq(users.isActive, true)))
     .limit(1);
 
   return rows[0]?.user ?? null;

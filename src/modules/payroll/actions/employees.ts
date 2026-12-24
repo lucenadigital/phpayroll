@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, employees, employeeDeductions, employeeAllowances } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
@@ -31,6 +31,18 @@ const allowanceSchema = z.object({
   amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Invalid amount'),
 });
 
+async function assertEmployeeInOrg(employeeId: string, organizationId: string) {
+  const [emp] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.id, employeeId), eq(employees.organizationId, organizationId)))
+    .limit(1);
+
+  if (!emp) {
+    throw new Error('Employee not found in your organization.');
+  }
+}
+
 export async function createEmployee(formData: FormData) {
   const org = await getOrCreateDefaultOrg();
   const parsed = employeeSchema.parse({
@@ -52,6 +64,7 @@ export async function createEmployee(formData: FormData) {
 }
 
 export async function addEmployeeDeduction(formData: FormData) {
+  const org = await getOrCreateDefaultOrg();
   const type = (formData.get('deductionType') as 'ONE_TIME' | 'INSTALLMENT') || 'ONE_TIME';
   const amount = String(formData.get('amountPerCutoff') || '0');
   const total = type === 'ONE_TIME' ? amount : String(formData.get('totalBalance') || amount);
@@ -64,6 +77,8 @@ export async function addEmployeeDeduction(formData: FormData) {
     totalBalance: total,
   });
 
+  await assertEmployeeInOrg(parsed.employeeId, org.id);
+
   await db.insert(employeeDeductions).values({
     employeeId: parsed.employeeId,
     label: parsed.label,
@@ -75,13 +90,32 @@ export async function addEmployeeDeduction(formData: FormData) {
   revalidatePath('/employees');
 }
 
+export async function removeEmployeeDeduction(deductionId: string) {
+  const org = await getOrCreateDefaultOrg();
+  const orgEmployeeIds = db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.organizationId, org.id));
+
+  await db
+    .update(employeeDeductions)
+    .set({ isActive: false })
+    .where(and(eq(employeeDeductions.id, deductionId), inArray(employeeDeductions.employeeId, orgEmployeeIds)));
+
+  revalidatePath('/employees');
+  revalidatePath('/payroll');
+}
+
 export async function addEmployeeAllowance(formData: FormData) {
+  const org = await getOrCreateDefaultOrg();
   const parsed = allowanceSchema.parse({
     employeeId: formData.get('employeeId'),
     label: formData.get('label'),
     frequency: formData.get('frequency') || 'PER_CUTOFF',
     amount: String(formData.get('amount') || '0'),
   });
+
+  await assertEmployeeInOrg(parsed.employeeId, org.id);
 
   await db.insert(employeeAllowances).values({
     employeeId: parsed.employeeId,
@@ -95,10 +129,16 @@ export async function addEmployeeAllowance(formData: FormData) {
 }
 
 export async function removeEmployeeAllowance(allowanceId: string) {
+  const org = await getOrCreateDefaultOrg();
+  const orgEmployeeIds = db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.organizationId, org.id));
+
   await db
     .update(employeeAllowances)
     .set({ isActive: false })
-    .where(eq(employeeAllowances.id, allowanceId));
+    .where(and(eq(employeeAllowances.id, allowanceId), inArray(employeeAllowances.employeeId, orgEmployeeIds)));
 
   revalidatePath('/employees');
   revalidatePath('/payroll');

@@ -2,12 +2,17 @@
 
 import { useMemo } from 'react';
 import Decimal from 'decimal.js';
-import { Printer, ExternalLink } from 'lucide-react';
+import { Printer, Download, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { PaySlipViewData } from '@/components/ui/PaySlipPrint';
+import { downloadPayrollRegisterCsv } from './export-payroll-csv';
 
 export interface BatchPayRow extends PaySlipViewData {
   employeeId: string;
+  sssEr: string;
+  ecEr: string;
+  philhealthEr: string;
+  pagibigEr: string;
   totalEmployerShare: string;
 }
 
@@ -53,15 +58,28 @@ export function BatchPayrollView({ rows, cutoffStart, cutoffEnd }: Props) {
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={rows.length === 0}
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
-          >
-            <Printer className="h-4 w-4" />
-            Print All Pay Slips ({rows.length})
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() => downloadPayrollRegisterCsv(rows, cutoffStart, cutoffEnd)}
+              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-card disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              Download CSV
+            </button>
+
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+            >
+              <Printer className="h-4 w-4" />
+              Print All Pay Slips ({rows.length})
+            </button>
+          </div>
+
         </div>
 
         <div className="overflow-x-auto">

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, organizations, holidayCalendar } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
@@ -16,6 +16,9 @@ const orgSettingsSchema = z.object({
   nightDiffMultiplier: z.string().regex(/^\d+(\.\d{1,4})?$/),
   gracePeriodMins: z.coerce.number().int().min(0).max(60),
   allowancesAreTaxable: z.boolean(),
+  adminFeeRate: z.string().regex(/^\d+(\.\d{1,4})?$/),
+  vatRate: z.string().regex(/^\d+(\.\d{1,4})?$/),
+  vatOnTotalContract: z.boolean(),
 });
 
 const holidaySchema = z.object({
@@ -26,6 +29,9 @@ const holidaySchema = z.object({
 
 export async function updateOrgSettings(formData: FormData) {
   const org = await getOrCreateDefaultOrg();
+  const adminFeePct = Number(formData.get('adminFeePercent') ?? 15);
+  const vatPct = Number(formData.get('vatPercent') ?? 12);
+  const rawGracePeriod = String(formData.get('gracePeriodMins') ?? '0').trim();
   const parsed = orgSettingsSchema.parse({
     name: formData.get('name'),
     brandTheme: formData.get('brandTheme') || 'navy',
@@ -33,13 +39,17 @@ export async function updateOrgSettings(formData: FormData) {
     defaultShiftHours: formData.get('defaultShiftHours'),
     overtimeMultiplier: formData.get('overtimeMultiplier'),
     nightDiffMultiplier: formData.get('nightDiffMultiplier'),
-    gracePeriodMins: formData.get('gracePeriodMins'),
+    gracePeriodMins: rawGracePeriod === '' ? '0' : rawGracePeriod,
     allowancesAreTaxable: formData.get('allowancesAreTaxable') === 'on',
+    adminFeeRate: (Number.isFinite(adminFeePct) ? adminFeePct / 100 : 0.15).toFixed(4),
+    vatRate: (Number.isFinite(vatPct) ? vatPct / 100 : 0.12).toFixed(4),
+    vatOnTotalContract: formData.get('vatOnTotalContract') === 'true',
   });
 
   await db.update(organizations).set(parsed).where(eq(organizations.id, org.id));
   revalidatePath('/settings');
   revalidatePath('/payroll');
+  revalidatePath('/billing');
   revalidatePath('/', 'layout'); // Refreshes the header brand theme immediately
 }
 
@@ -61,7 +71,12 @@ export async function addHoliday(formData: FormData) {
 }
 
 export async function deleteHoliday(id: string) {
-  await db.delete(holidayCalendar).where(eq(holidayCalendar.id, id));
+  const org = await getOrCreateDefaultOrg();
+
+  await db
+    .delete(holidayCalendar)
+    .where(and(eq(holidayCalendar.id, id), eq(holidayCalendar.organizationId, org.id)));
+
   revalidatePath('/settings');
   revalidatePath('/payroll');
 }

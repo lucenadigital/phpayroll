@@ -1,11 +1,30 @@
-import { connection } from 'next/server';
-import { db, organizations } from './index';
+import { redirect } from 'next/navigation';
+import { eq } from 'drizzle-orm';
+import { db, organizations, users } from './index';
+import { getCurrentUser } from '../auth/session';
 
 export async function getOrCreateDefaultOrg() {
-  await connection(); // Tells Next.js 16 this query runs dynamically at request time
+  const user = await getCurrentUser();
 
-  const existing = await db.select().from(organizations).limit(1);
-  if (existing.length > 0) return existing[0];
+  if (user) {
+    const [org] = await db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.id, user.organizationId))
+      .limit(1);
+
+    if (!org) {
+      redirect('/login');
+    }
+
+    return org;
+  }
+
+  // Only allow creating a default org during initial first-time setup (0 users in DB)
+  const existingUsers = await db.select({ id: users.id }).from(users).limit(1);
+  if (existingUsers.length > 0) {
+    redirect('/login');
+  }
 
   const [created] = await db
     .insert(organizations)
@@ -16,7 +35,7 @@ export async function getOrCreateDefaultOrg() {
       defaultShiftHours: '12.00',
       overtimeMultiplier: '1.2500',
       nightDiffMultiplier: '0.1000',
-      gracePeriodMins: 10,
+      gracePeriodMins: 0,
     })
     .returning();
 

@@ -23,11 +23,13 @@ export const organizations = pgTable('organizations', {
   defaultShiftHours: decimal('default_shift_hours', { precision: 4, scale: 2 }).default('12.00').notNull(),
   overtimeMultiplier: decimal('overtime_multiplier', { precision: 5, scale: 4 }).default('1.2500').notNull(),
   nightDiffMultiplier: decimal('night_diff_multiplier', { precision: 5, scale: 4 }).default('0.1000').notNull(),
-  gracePeriodMins: integer('grace_period_mins').default(10).notNull(),
+  gracePeriodMins: integer('grace_period_mins').default(0).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   brandTheme: varchar('brand_theme', { length: 30 }).default('navy').notNull(),
   allowancesAreTaxable: boolean('allowances_are_taxable').default(false).notNull(),
-
+  adminFeeRate: decimal('admin_fee_rate', { precision: 5, scale: 4 }).default('0.1500').notNull(), // 15% PADPAO / DO 150-16 default
+  vatRate: decimal('vat_rate', { precision: 5, scale: 4 }).default('0.1200').notNull(),           // 12% Philippine VAT
+  vatOnTotalContract: boolean('vat_on_total_contract').default(false).notNull(),  
 });
 
 // --- 2. CONFIGURABLE HOLIDAY CALENDAR ---

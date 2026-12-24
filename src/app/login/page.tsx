@@ -24,12 +24,12 @@ async function LoginContent() {
           <Shield className="h-5 w-5" />
         </span>
         <h1 className="text-xl font-bold tracking-tight text-ink">
-          {isFirstSetup ? 'Initialize PHPayroll' : 'Sign in to PHPayroll'}
+          {isFirstSetup ? 'Initialize PHPayroll' : 'Welcome to PHPayroll'}
         </h1>
         <p className="mt-1 text-xs text-ink-muted">
           {isFirstSetup
             ? 'No accounts exist yet. Create your primary Administrator account to get started.'
-            : 'Enter your credentials to access payroll, timekeeping, or your employee portal.'}
+            : 'Sign in to your workspace or register a new company account.'}
         </p>
       </div>
 
