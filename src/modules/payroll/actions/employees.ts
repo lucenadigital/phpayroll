@@ -184,7 +184,7 @@ export async function updateEmployee(formData: FormData) {
 
   await db
     .update(employees)
-    .set({ ...data, dateHired: dateHired || null, separatedOn: left ? separatedOn : null, isActive: !left })
+    .set({ ...data, restDays: formData.getAll('restDays').join(','), dateHired: dateHired || null, separatedOn: left ? separatedOn : null, isActive: !left })
     .where(and(eq(employees.id, id), eq(employees.organizationId, user.organizationId)));
 
   revalidatePath('/employees');

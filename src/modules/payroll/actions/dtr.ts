@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { and, desc, eq, gt, lt, lte } from 'drizzle-orm';
+import { and, gte, desc, eq, gt, lt, lte } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, dtrEntries, siteRateCards, employees, clientSites } from '../db';
+import { db, dtrEntries, leaveEntries, siteRateCards, employees, clientSites } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
 import { requireRole } from '../auth/session';
 
@@ -28,7 +28,7 @@ export async function createDtrEntry(formData: FormData) {
 
   // Verify both employee and site belong to the caller's organization
   const [emp] = await db
-    .select({ id: employees.id, separatedOn: employees.separatedOn })
+    .select({ id: employees.id, separatedOn: employees.separatedOn, restDays: employees.restDays })
     .from(employees)
     .where(and(eq(employees.id, parsed.employeeId), eq(employees.organizationId, org.id)))
     .limit(1);
@@ -88,6 +88,17 @@ export async function createDtrEntry(formData: FormData) {
     return { error: `This employee's last working day was ${emp.separatedOn}.` };
   }
 
+  const [onLeave] = await db
+    .select({ id: leaveEntries.id })
+    .from(leaveEntries)
+    .where(and(
+      eq(leaveEntries.employeeId, parsed.employeeId),
+      lte(leaveEntries.startDate, dutyDateStr),
+      gte(leaveEntries.endDate, dutyDateStr)
+    ))
+    .limit(1);
+  if (onLeave) return { error: 'This employee is on leave that day. Delete the leave first.' };
+
   // Reject a shift that overlaps one already logged for this employee
   const [overlap] = await db
     .select({ id: dtrEntries.id })
@@ -106,6 +117,9 @@ export async function createDtrEntry(formData: FormData) {
     return { error: 'This employee already has a shift during that time.' };
   }
 
+  const weekday = new Date(`${dutyDateStr}T00:00:00Z`).getUTCDay();
+  const onRestDay = emp.restDays.split(',').includes(String(weekday));
+
   await db.insert(dtrEntries).values({
     breakMinutes,
     otStatus: needsApproval ? 'PENDING' : 'APPROVED',
@@ -114,7 +128,7 @@ export async function createDtrEntry(formData: FormData) {
     siteId: parsed.siteId,
     shiftStart: startDateObj,
     shiftEnd: endDateObj,
-    isRestDay: parsed.isRestDay,
+    isRestDay: parsed.isRestDay || onRestDay,
     appliedDailyRate: rateCard.dailyRate,
     appliedEcolaDaily: rateCard.ecolaDaily,
     status: 'APPROVED',

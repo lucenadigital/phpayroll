@@ -2,11 +2,12 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, users, employees, organizations, holidayCalendar } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
 import { createSession, destroySession, hashPassword, verifyPassword, requireRole, AppRole } from '../auth/session';
+import { passwordProblem } from '../auth/password';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
 
 const loginSchema = z.object({
@@ -31,21 +32,39 @@ const registerCompanySchema = z.object({
 });
 
 export async function loginAction(formData: FormData) {
-  const parsed = loginSchema.parse({
+  const input = loginSchema.safeParse({
     email: String(formData.get('email') || '').trim().toLowerCase(),
     password: String(formData.get('password') || ''),
   });
+  // One message for every failure, so it does not reveal which emails exist
+  const failed = { error: 'Wrong email or password. After 5 wrong tries, an account is locked for 15 minutes.' };
+  if (!input.success) return failed;
+  const parsed = input.data;
 
-  const [user] = await db.select().from(users).where(eq(users.email, parsed.email)).limit(1);
-  if (!user || !user.isActive || !verifyPassword(parsed.password, user.passwordHash)) {
-    throw new Error('Invalid email or password.');
+  // Count the try first, in one statement, so parallel guesses cannot slip past the limit
+  const [user] = await db
+    .update(users)
+    .set({
+      failedAttempts: sql`case when ${users.lockedUntil} < now() then 1 else ${users.failedAttempts} + 1 end`,
+      lockedUntil: sql`case when ${users.lockedUntil} < now() then null
+        when ${users.lockedUntil} is null and ${users.failedAttempts} >= 4 then now() + interval '15 minutes'
+        else ${users.lockedUntil} end`,
+    })
+    .where(eq(users.email, parsed.email))
+    .returning();
+
+  if (!user || !user.isActive || user.failedAttempts > 5 || !verifyPassword(parsed.password, user.passwordHash)) {
+    return failed;
   }
+  await db.update(users).set({ failedAttempts: 0, lockedUntil: null }).where(eq(users.id, user.id));
 
   await createSession(user.id);
   redirect(user.role === 'EMPLOYEE' ? '/portal' : '/payroll');
 }
 
 export async function setupFirstAdminAction(formData: FormData) {
+  const weak = passwordProblem(String(formData.get('password') || ''));
+  if (weak) return { error: weak };
   const existingUsers = await db.select().from(users).limit(1);
   if (existingUsers.length > 0) {
     throw new Error('An admin account already exists. Please log in.');
@@ -75,6 +94,8 @@ export async function setupFirstAdminAction(formData: FormData) {
 }
 
 export async function registerNewCompanyAction(formData: FormData) {
+  const weak = passwordProblem(String(formData.get('password') || ''));
+  if (weak) return { error: weak };
   const parsed = registerCompanySchema.parse({
     companyName: String(formData.get('companyName') || '').trim(),
     businessType: String(formData.get('businessType') || ''),
@@ -90,7 +111,7 @@ export async function registerNewCompanyAction(formData: FormData) {
     .limit(1);
 
   if (existingEmail) {
-    throw new Error('An account with this email already exists.');
+    return { error: 'An account with this email already exists.' };
   }
 
   // 1. Create isolated organization workspace
@@ -142,6 +163,14 @@ export async function registerNewCompanyAction(formData: FormData) {
 
 export async function createStaffUserAction(formData: FormData) {
   const admin = await requireRole(['ADMIN']);
+  const weak = passwordProblem(String(formData.get('password') || ''));
+  if (weak) return { error: weak };
+  const [taken] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, String(formData.get('email') || '').trim().toLowerCase()))
+    .limit(1);
+  if (taken) return { error: 'An account with this email already exists.' };
   const parsed = createUserSchema.parse({
     email: String(formData.get('email') || '').trim().toLowerCase(),
     fullName: String(formData.get('fullName') || ''),

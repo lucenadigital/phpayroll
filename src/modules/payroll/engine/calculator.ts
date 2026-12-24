@@ -100,6 +100,7 @@ export function calculateShiftPay(
 export function generateCutoffPayslip(params: {
   employeeId: string;
   dtrs: DtrInput[];
+  paidDays?: ShiftPayResult[];
   holidays: Record<string, HolidayType>;
   customDeductionTotal: string;
   allowances?: AllowanceInput[];
@@ -107,7 +108,7 @@ export function generateCutoffPayslip(params: {
   settings?: PayrollSettings;
 }) {
   const settings = params.settings ?? DEFAULT_PAYROLL_SETTINGS;
-  const shifts = params.dtrs.map((d) => calculateShiftPay(d, params.holidays, settings));
+  const shifts = [...params.dtrs.map((d) => calculateShiftPay(d, params.holidays, settings)), ...(params.paidDays ?? [])];
   const shiftCount = shifts.length;
 
   const allowances: AllowanceResult[] = (params.allowances ?? []).map((a) => {

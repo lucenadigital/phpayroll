@@ -146,7 +146,7 @@ export function AddDtrForm({ employees, sites, isBusiness = false }: Props) {
       <div className="flex items-center justify-between sm:col-span-6">
         <label className="flex items-center gap-1.5 text-xs text-ink-muted">
           <input name="isRestDay" type="checkbox" />
-          <span>Worked on Scheduled Rest Day (+30%)</span>
+          <span>Rest Day +30% (automatic on set rest days; tick for a one-off)</span>
         </label>
 
         <button

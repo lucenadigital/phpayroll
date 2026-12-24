@@ -94,6 +94,7 @@ export const employees = pgTable('employees', {
   dateHired: date('date_hired'),
   employmentStatus: varchar('employment_status', { length: 20 }).default('ACTIVE').notNull(),
   separatedOn: date('separated_on'), // last working day
+  restDays: varchar('rest_days', { length: 20 }).default('0').notNull(), // weekdays, 0 = Sunday
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   uniqueIndex('idx_org_employee_code').on(t.organizationId, t.employeeCode),
@@ -178,6 +179,8 @@ export const users = pgTable('users', {
   email: varchar('email', { length: 255 }).unique().notNull(),
   fullName: varchar('full_name', { length: 150 }).notNull(),
   passwordHash: text('password_hash').notNull(),
+  failedAttempts: integer('failed_attempts').default(0).notNull(),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
   role: userRoleEnum('role').default('EMPLOYEE').notNull(),
   isActive: boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -189,4 +192,14 @@ export const sessions = pgTable('sessions', {
   tokenHash: varchar('token_hash', { length: 64 }).unique().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const leaveEntries = pgTable('leave_entries', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }).notNull(),
+  employeeId: uuid('employee_id').references(() => employees.id, { onDelete: 'cascade' }).notNull(),
+  leaveType: varchar('leave_type', { length: 60 }).notNull(),
+  paid: boolean('paid').default(true).notNull(),
+  startDate: date('start_date').notNull(),
+  endDate: date('end_date').notNull(),
 });

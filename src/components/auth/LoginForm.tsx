@@ -25,13 +25,12 @@ export function LoginForm({ isFirstSetup }: { isFirstSetup: boolean }) {
 
     startTransition(async () => {
       try {
-        if (isFirstSetup) {
-          await setupFirstAdminAction(formData);
-        } else if (mode === 'register') {
-          await registerNewCompanyAction(formData);
-        } else {
-          await loginAction(formData);
-        }
+        const result = isFirstSetup
+          ? await setupFirstAdminAction(formData)
+          : mode === 'register'
+            ? await registerNewCompanyAction(formData)
+            : await loginAction(formData);
+        if (result?.error) setError(result.error);
       } catch (err) {
         // Next.js redirect() throws a special NEXT_REDIRECT error that must propagate
         if (err instanceof Error && err.message === 'NEXT_REDIRECT') throw err;
@@ -160,9 +159,9 @@ export function LoginForm({ isFirstSetup }: { isFirstSetup: boolean }) {
               name="password"
               type={showPassword ? 'text' : 'password'}
               required
-              minLength={6}
+              minLength={showNameField ? 10 : 6}
               autoComplete={showNameField ? 'new-password' : 'current-password'}
-              placeholder="Minimum 6 characters"
+              placeholder={showNameField ? 'At least 10 characters' : 'Your password'}
               className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-9 text-sm text-ink outline-none focus:border-accent"
             />
             <button

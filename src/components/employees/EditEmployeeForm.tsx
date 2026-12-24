@@ -8,7 +8,7 @@ interface Props {
   emp: {
     id: string; employeeCode: string; firstName: string; lastName: string;
     sssNo: string | null; philhealthNo: string | null; pagibigNo: string | null; tin: string | null;
-    dateHired: string | null; employmentStatus: string; separatedOn: string | null;
+    dateHired: string | null; employmentStatus: string; separatedOn: string | null; restDays: string;
   };
 }
 
@@ -63,6 +63,15 @@ export function EditEmployeeForm({ emp }: Props) {
         Last Working Day
         <input name="separatedOn" type="date" defaultValue={emp.separatedOn ?? ''} className={box} />
       </label>
+      <fieldset className="flex flex-wrap items-center gap-3 sm:col-span-3">
+        <legend className="mb-1">Rest Days</legend>
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, i) => (
+          <label key={day} className="flex items-center gap-1">
+            <input type="checkbox" name="restDays" value={i} defaultChecked={emp.restDays.split(',').includes(String(i))} />
+            {day}
+          </label>
+        ))}
+      </fieldset>
       <button type="submit" disabled={saving} className="self-end rounded-lg bg-accent px-4 py-2 font-medium text-accent-ink disabled:opacity-50">
         {saving ? 'Saving...' : 'Save Changes'}
       </button>

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { Shield, Building2, Users, Clock, Banknote, ReceiptText, Settings } from 'lucide-react';
+import { Shield, Building2, Users, Clock, Banknote, ReceiptText, Settings, CalendarDays } from 'lucide-react';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
 import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole, AppRole } from '@/modules/payroll/auth/session';
@@ -12,6 +12,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Building2; roles: A
   { href: '/sites', label: 'Sites & Rates', icon: Building2, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/employees', label: 'Employees', icon: Users, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/dtr', label: 'DTR', icon: Clock, roles: ['ADMIN', 'ACCOUNTANT', 'TIMEKEEPER'] },
+  { href: '/leave', label: 'Leave', icon: CalendarDays, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/payroll', label: 'Payroll', icon: Banknote, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/billing', label: 'Billing (SOA)', icon: ReceiptText, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/settings', label: 'Settings', icon: Settings, roles: ['ADMIN'] },

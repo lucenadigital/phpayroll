@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { getPaidDays } from '@/modules/leave/paid-days';
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { BatchItem } from 'drizzle-orm/batch';
@@ -9,6 +10,7 @@ import {
   employees,
   clientSites,
   dtrEntries,
+  leaveEntries,
   holidayCalendar,
   employeeDeductions,
   employeeAllowances,
@@ -79,6 +81,26 @@ export async function finalizePayrollRun(params: {
 
   const holidayMap: Record<string, HolidayType> = {};
   for (const h of holidaysRows) holidayMap[h.holidayDate] = h.holidayType;
+  const periodStart = params.cutoffStart;
+  const periodEnd = params.cutoffEnd;
+  const [leaves, history] = await Promise.all([
+    db.select().from(leaveEntries).where(eq(leaveEntries.organizationId, org.id)),
+    db.select().from(dtrEntries).where(and(
+      eq(dtrEntries.organizationId, org.id),
+      eq(dtrEntries.status, 'APPROVED'),
+      gte(dtrEntries.shiftStart, new Date(Date.parse(`${periodStart}T00:00:00+08:00`) - 31 * 86_400_000)),
+      lte(dtrEntries.shiftStart, new Date(`${periodEnd}T23:59:59+08:00`))
+    )),
+  ]);
+  const paidDaysFor = (emp: (typeof roster)[number]) =>
+    getPaidDays({
+      emp,
+      start: periodStart,
+      end: periodEnd,
+      holidays: holidayMap,
+      dtrs: history.filter((d) => d.employeeId === emp.id),
+      leaves: leaves.filter((l) => l.employeeId === emp.id),
+    });
 
   const runId = crypto.randomUUID();
   const insertRun = db
@@ -96,7 +118,8 @@ export async function finalizePayrollRun(params: {
 
   for (const emp of roster) {
     const empDtrs = cutoffDtrs.filter((d) => d.employeeId === emp.id);
-    if (empDtrs.length === 0) continue;
+    const paidDays = paidDaysFor(emp);
+    if (empDtrs.length === 0 && paidDays.length === 0) continue;
 
     const empDeds = activeDeds.filter((d) => d.employeeId === emp.id);
     const empAlls = activeAlls.filter((a) => a.employeeId === emp.id);
@@ -122,6 +145,7 @@ export async function finalizePayrollRun(params: {
         deductionMode: 'SPLIT_50_50',
         allowancesAreTaxable: org.allowancesAreTaxable,
       },
+      paidDays,
       dtrs: empDtrs.map((d) => ({
         id: d.id,
         siteId: d.siteId,

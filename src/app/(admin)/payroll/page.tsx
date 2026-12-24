@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getPaidDays } from '@/modules/leave/paid-days';
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import { Info, Table2, FileText } from 'lucide-react';
@@ -7,6 +8,7 @@ import {
   employees,
   clientSites,
   dtrEntries,
+  leaveEntries,
   holidayCalendar,
   employeeDeductions,
   employeeAllowances,
@@ -87,6 +89,26 @@ export default async function PayrollPage({ searchParams }: PageProps) {
   const lockedRun = lockedRuns[0];
   const holidayMap: Record<string, HolidayType> = {};
   for (const h of holidaysRows) holidayMap[h.holidayDate] = h.holidayType;
+  const periodStart = start;
+  const periodEnd = end;
+  const [leaves, history] = await Promise.all([
+    db.select().from(leaveEntries).where(eq(leaveEntries.organizationId, org.id)),
+    db.select().from(dtrEntries).where(and(
+      eq(dtrEntries.organizationId, org.id),
+      eq(dtrEntries.status, 'APPROVED'),
+      gte(dtrEntries.shiftStart, new Date(Date.parse(`${periodStart}T00:00:00+08:00`) - 31 * 86_400_000)),
+      lte(dtrEntries.shiftStart, new Date(`${periodEnd}T23:59:59+08:00`))
+    )),
+  ]);
+  const paidDaysFor = (emp: (typeof roster)[number]) =>
+    getPaidDays({
+      emp,
+      start: periodStart,
+      end: periodEnd,
+      holidays: holidayMap,
+      dtrs: history.filter((d) => d.employeeId === emp.id),
+      leaves: leaves.filter((l) => l.employeeId === emp.id),
+    });
 
   // Compute all employees in this cutoff once
   // A locked cutoff shows what was saved, never a recalculation
@@ -95,7 +117,8 @@ export default async function PayrollPage({ searchParams }: PageProps) {
   const liveRows: BatchPayRow[] = lockedRun ? [] : roster
     .map((emp): BatchPayRow | null => {
       const empDtrs = cutoffDtrs.filter((d) => d.employeeId === emp.id);
-      if (empDtrs.length === 0) return null;
+      const paidDays = paidDaysFor(emp);
+      if (empDtrs.length === 0 && paidDays.length === 0) return null;
 
       const empDeds = activeDeductions.filter((d) => d.employeeId === emp.id);
       const empAlls = activeAllowances.filter((a) => a.employeeId === emp.id);
@@ -121,6 +144,7 @@ export default async function PayrollPage({ searchParams }: PageProps) {
           deductionMode: 'SPLIT_50_50',
           allowancesAreTaxable: org.allowancesAreTaxable,
         },
+        paidDays,
         dtrs: empDtrs.map((d) => ({
           id: d.id,
           siteId: d.siteId,

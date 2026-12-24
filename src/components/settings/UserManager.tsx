@@ -41,7 +41,11 @@ export function UserManager({
 
     startTransition(async () => {
       try {
-        await createStaffUserAction(formData);
+        const result = await createStaffUserAction(formData);
+        if (result?.error) {
+          setFeedback({ type: 'err', text: result.error });
+          return;
+        }
         formRef.current?.reset();
         setSelectedRole('EMPLOYEE');
         setFeedback({ type: 'ok', text: 'User account created successfully.' });
@@ -63,7 +67,7 @@ export function UserManager({
       <form ref={formRef} onSubmit={handleCreate} autoComplete="off" className="grid gap-3 border-b border-line pb-5 sm:grid-cols-2 lg:grid-cols-5">
         <input name="fullName" type="text" required minLength={2} autoComplete="off" placeholder="Full Name" className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-accent" />
         <input name="email" type="email" required autoComplete="off" readOnly onFocus={(e) => e.currentTarget.removeAttribute('readonly')} placeholder="Email Address" className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-accent" />
-        <input name="password" type="password" required minLength={6} autoComplete="new-password" readOnly onFocus={(e) => e.currentTarget.removeAttribute('readonly')} placeholder="Temp Password (6+ chars)" className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-accent" />
+        <input name="password" type="password" required minLength={10} autoComplete="new-password" readOnly onFocus={(e) => e.currentTarget.removeAttribute('readonly')} placeholder="Temp Password (10+ chars)" className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-accent" />
         <select name="role" value={selectedRole} onChange={(e) => setSelectedRole(e.target.value as AppRole)} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-accent">
           <option value="EMPLOYEE">EMPLOYEE (Portal Only)</option>
           <option value="TIMEKEEPER">TIMEKEEPER (DTR Only)</option>
