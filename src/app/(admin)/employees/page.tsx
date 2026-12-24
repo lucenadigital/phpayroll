@@ -1,28 +1,29 @@
 import { eq } from 'drizzle-orm';
-import { db, employees, employeeDeductions } from '@/modules/payroll/db';
+import { db, employees, employeeDeductions, employeeAllowances } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { removeEmployeeAllowance } from '@/modules/payroll/actions/employees';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
-import { AddEmployeeForm, AddDeductionForm } from '@/components/employees/EmployeeForms';
+import {
+  AddEmployeeForm,
+  AddAllowanceForm,
+  AddDeductionForm,
+} from '@/components/employees/EmployeeForms';
 
 export default async function EmployeesPage() {
   const org = await getOrCreateDefaultOrg();
 
-  const roster = await db
-    .select()
-    .from(employees)
-    .where(eq(employees.organizationId, org.id));
-
-  const deductions = await db
-    .select()
-    .from(employeeDeductions)
-    .where(eq(employeeDeductions.isActive, true));
+  const [roster, deductions, allowances] = await Promise.all([
+    db.select().from(employees).where(eq(employees.organizationId, org.id)),
+    db.select().from(employeeDeductions).where(eq(employeeDeductions.isActive, true)),
+    db.select().from(employeeAllowances).where(eq(employeeAllowances.isActive, true)),
+  ]);
 
   return (
     <main className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Employees & Staff</h1>
+        <h1 className="text-2xl font-bold">Employees &amp; Staff</h1>
         <p className="text-sm text-ink-muted">
-          Manage employee roster, statutory IDs, and custom cash advances or installment deductions
+          Manage employee roster, statutory IDs, allowances, and custom cash advances or installment deductions
         </p>
       </header>
 
@@ -35,6 +36,7 @@ export default async function EmployeesPage() {
         <h2 className="text-sm font-semibold">Active Roster ({roster.length})</h2>
         {roster.map((emp) => {
           const empDeds = deductions.filter((d) => d.employeeId === emp.id);
+          const empAlls = allowances.filter((a) => a.employeeId === emp.id);
 
           return (
             <SmoothCollapse
@@ -42,30 +44,83 @@ export default async function EmployeesPage() {
               title={`${emp.lastName}, ${emp.firstName} (${emp.employeeCode})`}
               subtitle={`SSS: ${emp.sssNo || '—'} • PhilHealth: ${emp.philhealthNo || '—'} • Pag-IBIG: ${emp.pagibigNo || '—'}`}
               badge={
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  {empDeds.length} active deduction{empDeds.length === 1 ? '' : 's'}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {empAlls.length > 0 && (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                      {empAlls.length} allowance{empAlls.length === 1 ? '' : 's'}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                    {empDeds.length} active deduction{empDeds.length === 1 ? '' : 's'}
+                  </span>
+                </div>
               }
             >
-              <div className="space-y-2 text-xs">
-                {empDeds.length > 0 ? (
-                  <div className="divide-y divide-line rounded-lg border border-line">
-                    {empDeds.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between px-3 py-2">
-                        <span>
-                          <strong>{d.label}</strong> ({d.deductionType === 'ONE_TIME' ? 'One-Time' : 'Installment'})
-                        </span>
-                        <span>
-                          ₱{d.amountPerCutoff}/cutoff • Bal: <strong>₱{d.remainingBalance}</strong>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-ink-muted">No active Vale or installment deductions.</p>
-                )}
+              <div className="space-y-4 text-xs">
+                {/* Allowances Section */}
+                <div className="space-y-2 rounded-lg border border-line bg-surface/40 p-3">
+                  <p className="font-semibold text-ink">Allowances (Load, Gas, Field / Variable)</p>
+                  {empAlls.length > 0 ? (
+                    <div className="divide-y divide-line rounded-lg border border-line bg-card">
+                      {empAlls.map((a) => (
+                        <div key={a.id} className="flex items-center justify-between px-3 py-2">
+                          <span>
+                            <strong>{a.label}</strong>{' '}
+                            <span className="text-ink-muted">
+                              ({a.frequency === 'PER_CUTOFF' ? 'Fixed per Cutoff' : 'Per Shift Worked'})
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <span className="font-semibold text-emerald-700">
+                              +₱{a.amount}
+                              {a.frequency === 'PER_SHIFT' ? '/shift' : '/cutoff'}
+                            </span>
+                            <form
+                              action={async () => {
+                                'use server';
+                                await removeEmployeeAllowance(a.id);
+                              }}
+                            >
+                              <button
+                                type="submit"
+                                className="text-[11px] text-rose-600 hover:underline"
+                              >
+                                Remove
+                              </button>
+                            </form>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-ink-muted">No active allowances configured.</p>
+                  )}
 
-                <AddDeductionForm employeeId={emp.id} />
+                  <AddAllowanceForm employeeId={emp.id} />
+                </div>
+
+                {/* Deductions Section */}
+                <div className="space-y-2 rounded-lg border border-line bg-surface/40 p-3">
+                  <p className="font-semibold text-ink">Deductions (Vale / Installments)</p>
+                  {empDeds.length > 0 ? (
+                    <div className="divide-y divide-line rounded-lg border border-line bg-card">
+                      {empDeds.map((d) => (
+                        <div key={d.id} className="flex items-center justify-between px-3 py-2">
+                          <span>
+                            <strong>{d.label}</strong> ({d.deductionType === 'ONE_TIME' ? 'One-Time' : 'Installment'})
+                          </span>
+                          <span>
+                            ₱{d.amountPerCutoff}/cutoff • Bal: <strong>₱{d.remainingBalance}</strong>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-ink-muted">No active Vale or installment deductions.</p>
+                  )}
+
+                  <AddDeductionForm employeeId={emp.id} />
+                </div>
               </div>
             </SmoothCollapse>
           );

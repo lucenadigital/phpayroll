@@ -1,7 +1,7 @@
 'use client';
 
 import { Printer, ShieldCheck } from 'lucide-react';
-import { ShiftPayResult } from '@/modules/payroll/engine/types';
+import { AllowanceResult, ShiftPayResult } from '@/modules/payroll/engine/types';
 import { Tooltip } from './Tooltip';
 
 export interface PaySlipViewData {
@@ -15,6 +15,8 @@ export interface PaySlipViewData {
   philhealthNo?: string;
   pagibigNo?: string;
   shifts: ShiftPayResult[];
+  allowances?: AllowanceResult[];
+  totalAllowances?: string;
   grossPay: string;
   sssEe: string;
   philhealthEe: string;
@@ -26,6 +28,8 @@ export interface PaySlipViewData {
 }
 
 export function PaySlipPrint({ data }: { data: PaySlipViewData }) {
+  const allowances = data.allowances ?? [];
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -37,7 +41,7 @@ export function PaySlipPrint({ data }: { data: PaySlipViewData }) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
           >
             <Printer className="h-4 w-4" />
             Print Pay Slip
@@ -57,7 +61,7 @@ export function PaySlipPrint({ data }: { data: PaySlipViewData }) {
             <p className="text-xs text-slate-600">{data.agencyAddress}</p>
           </div>
           <div className="text-right">
-            <span className="inline-block rounded bg-slate-900 px-2.5 py-0.5 text-xs font-bold tracking-wider text-white">
+            <span className="inline-block rounded bg-accent px-2.5 py-0.5 text-xs font-bold tracking-wider text-white">
               PAY SLIP
             </span>
             <p className="mt-1 text-xs text-slate-600">Cutoff: {data.cutoffLabel}</p>
@@ -116,6 +120,41 @@ export function PaySlipPrint({ data }: { data: PaySlipViewData }) {
           </table>
         </div>
 
+        {/* Itemized Allowances */}
+        {allowances.length > 0 && (
+          <div className="mt-3">
+            <p className="mb-1.5 text-xs font-bold uppercase text-slate-700">
+              Allowances &amp; Reimbursements
+            </p>
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-300 bg-slate-50 text-left text-slate-600">
+                  <th className="py-1.5 pl-2">Allowance Type</th>
+                  <th className="py-1.5">Basis</th>
+                  <th className="py-1.5 text-right">Rate (₱)</th>
+                  <th className="py-1.5 pr-2 text-right">Amount (₱)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {allowances.map((a) => (
+                  <tr key={a.id}>
+                    <td className="py-1.5 pl-2 font-medium">{a.label}</td>
+                    <td className="py-1.5 text-slate-600">
+                      {a.frequency === 'PER_SHIFT'
+                        ? `${a.multiplier} shift${a.multiplier === 1 ? '' : 's'} × ₱${a.unitAmount}`
+                        : 'Fixed per Cutoff'}
+                    </td>
+                    <td className="py-1.5 text-right">₱{a.unitAmount}</td>
+                    <td className="py-1.5 pr-2 text-right font-semibold text-emerald-700">
+                      +₱{a.totalAmount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {/* Totals & Deductions Grid */}
         <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-300 pt-3 text-xs sm:grid-cols-2">
           <div className="space-y-1 rounded-lg bg-slate-50 p-3">
@@ -129,8 +168,14 @@ export function PaySlipPrint({ data }: { data: PaySlipViewData }) {
 
           <div className="flex flex-col justify-between rounded-lg border border-slate-200 p-3">
             <div className="space-y-1">
+              {Number(data.totalAllowances ?? 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Total Allowances:</span>
+                  <span>+₱{data.totalAllowances}</span>
+                </div>
+              )}
               <div className="flex justify-between font-medium">
-                <span>Gross Earnings:</span>
+                <span>Gross Earnings (incl. Allowances):</span>
                 <span>₱{data.grossPay}</span>
               </div>
               <div className="flex justify-between text-emerald-700">
@@ -148,7 +193,7 @@ export function PaySlipPrint({ data }: { data: PaySlipViewData }) {
 
         {/* Tamper-Evident SHA-256 Footer */}
         <div className="mt-3 flex items-center justify-between text-[10px] text-slate-400">
-          <span>Statement of Earnings & Deductions • Generated by PHPayroll</span>
+          <span>Statement of Earnings &amp; Deductions • Generated by PHPayroll</span>
           <span className="font-mono">SHA-256: {data.integrityHash.slice(0, 20)}...</span>
         </div>
       </div>

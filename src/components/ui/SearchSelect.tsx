@@ -115,7 +115,7 @@ export function GuardSearchPicker({ guards, selectedId, sites }: Props) {
                   type="button"
                   onClick={() => selectGuard(g.id)}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                    g.id === selected?.id ? 'bg-slate-900 text-white' : 'hover:bg-surface'
+                    g.id === selected?.id ? 'bg-accent text-white' : 'hover:bg-surface'
                   }`}
                 >
                   <span className="font-medium">

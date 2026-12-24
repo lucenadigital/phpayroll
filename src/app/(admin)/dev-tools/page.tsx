@@ -50,7 +50,7 @@ export default function HiddenDevToolsPage() {
           type="button"
           disabled={busy}
           onClick={() => handleImport(true)}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
         >
           Reset & Import Dec 1–23 Seed (Recommended)
         </button>

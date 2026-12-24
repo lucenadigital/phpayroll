@@ -102,7 +102,7 @@ export function CutoffControls({ cutoffStart, cutoffEnd, employeeId, isLocked, l
               type="button"
               disabled={busy}
               onClick={handleFinalize}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
             >
               <Lock className="h-3.5 w-3.5" />
               {busy ? 'Locking...' : 'Finalize & Lock Cutoff'}

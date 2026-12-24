@@ -77,15 +77,35 @@ body {
 }
 .ui-animate-in { animation: uiFadeScale var(--motion-duration) var(--motion-ease) forwards; }
 
+/* --- A4 HALF-PAGE PAY SLIP PRINT RULES (Single & Batch 2-per-Page) --- */
 @media print {
-  body * { visibility: hidden; }
-  #printable-payslip-area, #printable-payslip-area * { visibility: visible; }
-  #printable-payslip-area {
-    position: fixed;
-    inset: 0;
+  body * {
+    visibility: hidden;
+  }
+  #printable-payslip-area,
+  #printable-payslip-area *,
+  #printable-batch-area,
+  #printable-batch-area * {
+    visibility: visible;
+  }
+  #printable-payslip-area,
+  #printable-batch-area {
+    position: absolute;
+    top: 0;
+    left: 0;
     width: 100%;
-    padding: 8mm;
+    padding: 6mm;
     background: #ffffff !important;
     color: #0f172a !important;
   }
+  .payslip-print-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 10mm;
+  }
+  .payslip-print-card:nth-child(2n) {
+    break-after: page;
+    page-break-after: always;
+  }
 }
+

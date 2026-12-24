@@ -39,7 +39,7 @@ export function HolidayListTabs({ holidays }: { holidays: HolidayRow[] }) {
               onClick={() => setSelectedYear(yr)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 active
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-accent text-white'
                   : 'border border-line bg-surface text-ink-muted hover:text-ink'
               }`}
             >
@@ -53,7 +53,7 @@ export function HolidayListTabs({ holidays }: { holidays: HolidayRow[] }) {
           onClick={() => setSelectedYear('ALL')}
           className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
             selectedYear === 'ALL'
-              ? 'bg-slate-900 text-white'
+              ? 'bg-accent text-white'
               : 'border border-line bg-surface text-ink-muted hover:text-ink'
           }`}
         >

@@ -81,7 +81,7 @@ export function DtrLogTabs({ entries, sites }: Props) {
           onClick={() => setSelectedSite('ALL')}
           className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ${
             selectedSite === 'ALL'
-              ? 'bg-slate-900 text-white'
+              ? 'bg-accent text-white'
               : 'border border-line bg-card text-ink-muted hover:text-ink'
           }`}
         >
@@ -98,7 +98,7 @@ export function DtrLogTabs({ entries, sites }: Props) {
               onClick={() => setSelectedSite(s.id)}
               className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 active
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-accent text-white'
                   : 'border border-line bg-card text-ink-muted hover:text-ink'
               }`}
             >

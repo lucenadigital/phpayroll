@@ -15,6 +15,7 @@ const orgSettingsSchema = z.object({
   overtimeMultiplier: z.string().regex(/^\d+(\.\d{1,4})?$/),
   nightDiffMultiplier: z.string().regex(/^\d+(\.\d{1,4})?$/),
   gracePeriodMins: z.coerce.number().int().min(0).max(60),
+  allowancesAreTaxable: z.boolean(),
 });
 
 const holidaySchema = z.object({
@@ -33,6 +34,7 @@ export async function updateOrgSettings(formData: FormData) {
     overtimeMultiplier: formData.get('overtimeMultiplier'),
     nightDiffMultiplier: formData.get('nightDiffMultiplier'),
     gracePeriodMins: formData.get('gracePeriodMins'),
+    allowancesAreTaxable: formData.get('allowancesAreTaxable') === 'on',
   });
 
   await db.update(organizations).set(parsed).where(eq(organizations.id, org.id));

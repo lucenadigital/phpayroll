@@ -28,7 +28,7 @@ export function AddCompanyForm() {
       />
       <button
         type="submit"
-        className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+        className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
       >
         + Add Company
       </button>
@@ -108,7 +108,7 @@ export function AddSiteForm({ companies }: { companies: { id: string; name: stri
 
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+          className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
         >
           + Add Site & Rate Card
         </button>

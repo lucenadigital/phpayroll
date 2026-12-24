@@ -3,6 +3,8 @@ import Decimal from 'decimal.js';
 import { splitShiftAtMidnight } from './shift-splitter';
 import { calculateStatutoryShares } from './statutory';
 import {
+  AllowanceInput,
+  AllowanceResult,
   DtrInput,
   HolidayType,
   PayrollSettings,
@@ -92,17 +94,38 @@ export function generateCutoffPayslip(params: {
   dtrs: DtrInput[];
   holidays: Record<string, HolidayType>;
   customDeductionTotal: string;
+  allowances?: AllowanceInput[];
   priorCutoffGross?: string;
   settings?: PayrollSettings;
 }) {
   const settings = params.settings ?? DEFAULT_PAYROLL_SETTINGS;
   const shifts = params.dtrs.map((d) => calculateShiftPay(d, params.holidays, settings));
+  const shiftCount = shifts.length;
 
-  const grossPay = shifts.reduce((acc, s) => acc.plus(s.totalShiftPay), new Decimal(0));
+  const allowances: AllowanceResult[] = (params.allowances ?? []).map((a) => {
+    const multiplier = a.frequency === 'PER_SHIFT' ? shiftCount : 1;
+    const totalAmount = new Decimal(a.amount).mul(multiplier).toDecimalPlaces(2);
+    return {
+      id: a.id,
+      label: a.label,
+      frequency: a.frequency,
+      unitAmount: new Decimal(a.amount).toFixed(2),
+      multiplier,
+      totalAmount: totalAmount.toFixed(2),
+    };
+  });
+
+  const shiftGrossPay = shifts.reduce((acc, s) => acc.plus(s.totalShiftPay), new Decimal(0));
+  const totalAllowances = allowances.reduce((acc, a) => acc.plus(a.totalAmount), new Decimal(0));
+  const grossPay = shiftGrossPay.plus(totalAllowances).toDecimalPlaces(2);
+
   const basicPay = shifts.reduce((acc, s) => acc.plus(s.regularPay), new Decimal(0));
+  const statutoryCutoffBase =
+    settings.allowancesAreTaxable === true ? grossPay : shiftGrossPay;
+
   const estMonthlyGross = params.priorCutoffGross
-    ? grossPay.plus(params.priorCutoffGross)
-    : grossPay.mul(2);
+    ? statutoryCutoffBase.plus(params.priorCutoffGross)
+    : statutoryCutoffBase.mul(2);
   const estMonthlyBasic = basicPay.mul(2);
 
   const stat = calculateStatutoryShares(estMonthlyGross, estMonthlyBasic, settings.deductionMode);
@@ -113,11 +136,20 @@ export function generateCutoffPayslip(params: {
     .plus(customDed);
   const netPay = Decimal.max(0, grossPay.minus(totalDed)).toDecimalPlaces(2);
 
-  const payload = JSON.stringify({ employeeId: params.employeeId, grossPay, netPay, shifts });
+  const payload = JSON.stringify({
+    employeeId: params.employeeId,
+    grossPay,
+    totalAllowances,
+    netPay,
+    shifts,
+    allowances,
+  });
   const integrityHash = crypto.createHash('sha256').update(payload).digest('hex');
 
   return {
     shifts,
+    allowances,
+    totalAllowances: totalAllowances.toFixed(2),
     grossPay: grossPay.toFixed(2),
     ...stat,
     withholdingTax: '0.00', // MWE / <= ₱20,833 monthly exempt

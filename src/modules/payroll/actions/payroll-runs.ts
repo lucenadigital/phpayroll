@@ -10,6 +10,7 @@ import {
   dtrEntries,
   holidayCalendar,
   employeeDeductions,
+  employeeAllowances,
   payrollRuns,
   payslips,
 } from '../db';
@@ -44,7 +45,7 @@ export async function finalizePayrollRun(params: {
   const startTs = new Date(`${params.cutoffStart}T00:00:00+08:00`);
   const endTs = new Date(`${params.cutoffEnd}T23:59:59+08:00`);
 
-  const [roster, sites, holidaysRows, cutoffDtrs, activeDeds] = await Promise.all([
+  const [roster, sites, holidaysRows, cutoffDtrs, activeDeds, activeAlls] = await Promise.all([
     db.select().from(employees).where(eq(employees.organizationId, org.id)),
     db.select().from(clientSites).where(eq(clientSites.organizationId, org.id)),
     db.select().from(holidayCalendar).where(eq(holidayCalendar.organizationId, org.id)),
@@ -60,6 +61,7 @@ export async function finalizePayrollRun(params: {
         )
       ),
     db.select().from(employeeDeductions).where(eq(employeeDeductions.isActive, true)),
+    db.select().from(employeeAllowances).where(eq(employeeAllowances.isActive, true)),
   ]);
 
   const holidayMap: Record<string, HolidayType> = {};
@@ -82,6 +84,8 @@ export async function finalizePayrollRun(params: {
     if (empDtrs.length === 0) continue;
 
     const empDeds = activeDeds.filter((d) => d.employeeId === emp.id);
+    const empAlls = activeAlls.filter((a) => a.employeeId === emp.id);
+
     const customDeductionTotal = empDeds
       .reduce((acc, d) => acc.plus(Decimal.min(d.amountPerCutoff, d.remainingBalance)), new Decimal(0))
       .toFixed(2);
@@ -90,11 +94,18 @@ export async function finalizePayrollRun(params: {
       employeeId: emp.id,
       holidays: holidayMap,
       customDeductionTotal,
+      allowances: empAlls.map((a) => ({
+        id: a.id,
+        label: a.label,
+        frequency: a.frequency,
+        amount: a.amount,
+      })),
       settings: {
         regularHoursPerDay: Number(org.regularHoursPerDay),
         overtimeMultiplier: Number(org.overtimeMultiplier),
         nightDiffMultiplier: Number(org.nightDiffMultiplier),
         deductionMode: 'SPLIT_50_50',
+        allowancesAreTaxable: org.allowancesAreTaxable,
       },
       dtrs: empDtrs.map((d) => ({
         id: d.id,
@@ -113,6 +124,8 @@ export async function finalizePayrollRun(params: {
       payrollRunId: run.id,
       employeeId: emp.id,
       siteBreakdownJson: computed.shifts,
+      allowanceBreakdownJson: computed.allowances,
+      totalAllowances: computed.totalAllowances,
       grossPay: computed.grossPay,
       sssEe: computed.sssEe,
       philhealthEe: computed.philhealthEe,

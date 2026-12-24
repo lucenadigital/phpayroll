@@ -5,6 +5,7 @@ export interface PayrollSettings {
   overtimeMultiplier: number;   // Default: 1.25
   nightDiffMultiplier: number;  // Default: 0.10 (10% between 10 PM - 6 AM)
   deductionMode: 'SPLIT_50_50' | 'SECOND_CUTOFF';
+  allowancesAreTaxable?: boolean; // Default: false (Non-taxable / De Minimis)
 }
 
 export interface DtrInput {
@@ -17,6 +18,22 @@ export interface DtrInput {
   dailyRate: string;            // e.g., "645.00"
   ecolaDaily: string;           // e.g., "0.00"
   isMinimumWage: boolean;
+}
+
+export interface AllowanceInput {
+  id: string;
+  label: string;
+  frequency: 'PER_CUTOFF' | 'PER_SHIFT';
+  amount: string;
+}
+
+export interface AllowanceResult {
+  id: string;
+  label: string;
+  frequency: 'PER_CUTOFF' | 'PER_SHIFT';
+  unitAmount: string;
+  multiplier: number;
+  totalAmount: string;
 }
 
 export interface ShiftPayResult {
@@ -39,4 +56,5 @@ export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = {
   overtimeMultiplier: 1.25,
   nightDiffMultiplier: 0.10,
   deductionMode: 'SPLIT_50_50',
+  allowancesAreTaxable: false,
 };

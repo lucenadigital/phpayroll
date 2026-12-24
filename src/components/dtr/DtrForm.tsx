@@ -122,7 +122,7 @@ export function AddDtrForm({ employees, sites }: Props) {
 
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+          className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
         >
           + Log & Approve Shift
         </button>

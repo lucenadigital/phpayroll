@@ -7,11 +7,13 @@ import { updateOrgSettings, addHoliday, loadDefaultPhHolidays } from '@/modules/
 interface OrgProps {
   org: {
     name: string;
+    brandTheme?: string;
     regularHoursPerDay: string;
     defaultShiftHours: string;
     overtimeMultiplier: string;
     nightDiffMultiplier: string;
     gracePeriodMins: number;
+    allowancesAreTaxable: boolean;
   };
 }
 
@@ -103,10 +105,29 @@ export function OrgSettingsForm({ org }: OrgProps) {
         />
       </div>
 
-      <div className="flex items-end">
+      <div className="sm:col-span-3 rounded-lg border border-line bg-surface p-3">
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+          <input
+            type="checkbox"
+            name="allowancesAreTaxable"
+            defaultChecked={org.allowancesAreTaxable}
+            className="mt-0.5 h-4 w-4 rounded border-line"
+          />
+          <div>
+            <span className="font-semibold text-ink">
+              Include Allowances in SSS / Statutory &amp; Tax Base
+            </span>
+            <p className="mt-0.5 text-[11px] text-ink-muted">
+              Default unchecked = Non-Taxable / De Minimis reimbursement (Load, Gas, Meal), added directly to Net Pay without inflating SSS, PhilHealth, or Pag-IBIG brackets.
+            </p>
+          </div>
+        </label>
+      </div>
+
+      <div className="flex items-end sm:col-span-3 sm:justify-end">
         <button
           type="submit"
-          className="w-full rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+          className="w-full rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover sm:w-auto"
         >
           Save Global Rules
         </button>
@@ -122,14 +143,14 @@ export function AddHolidayForm() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface p-2.5 text-xs">
         <span className="text-ink-muted">
-          Quick-populate official Philippine Regular (200%) & Special Non-Working (130%) holidays:
+          Quick-populate official Philippine Regular (200%) &amp; Special Non-Working (130%) holidays:
         </span>
         <form action={loadDefaultPhHolidays}>
           <button
             type="submit"
             className="rounded-lg border border-line bg-card px-3 py-1.5 font-medium text-ink transition hover:opacity-80"
           >
-            + Load 2026 & 2027 PH Holidays
+            + Load 2026 &amp; 2027 PH Holidays
           </button>
         </form>
       </div>
@@ -164,7 +185,7 @@ export function AddHolidayForm() {
         </select>
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+          className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
         >
           + Add Holiday
         </button>

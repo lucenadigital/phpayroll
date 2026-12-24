@@ -1,8 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, employees, employeeDeductions } from '../db';
+import { db, employees, employeeDeductions, employeeAllowances } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
 
 const employeeSchema = z.object({
@@ -21,6 +22,13 @@ const deductionSchema = z.object({
   deductionType: z.enum(['ONE_TIME', 'INSTALLMENT']),
   amountPerCutoff: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Invalid amount'),
   totalBalance: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Invalid amount'),
+});
+
+const allowanceSchema = z.object({
+  employeeId: z.string().uuid(),
+  label: z.string().min(2, 'Allowance label is required'),
+  frequency: z.enum(['PER_CUTOFF', 'PER_SHIFT']),
+  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Invalid amount'),
 });
 
 export async function createEmployee(formData: FormData) {
@@ -65,4 +73,33 @@ export async function addEmployeeDeduction(formData: FormData) {
   });
 
   revalidatePath('/employees');
+}
+
+export async function addEmployeeAllowance(formData: FormData) {
+  const parsed = allowanceSchema.parse({
+    employeeId: formData.get('employeeId'),
+    label: formData.get('label'),
+    frequency: formData.get('frequency') || 'PER_CUTOFF',
+    amount: String(formData.get('amount') || '0'),
+  });
+
+  await db.insert(employeeAllowances).values({
+    employeeId: parsed.employeeId,
+    label: parsed.label,
+    frequency: parsed.frequency,
+    amount: parsed.amount,
+  });
+
+  revalidatePath('/employees');
+  revalidatePath('/payroll');
+}
+
+export async function removeEmployeeAllowance(allowanceId: string) {
+  await db
+    .update(employeeAllowances)
+    .set({ isActive: false })
+    .where(eq(employeeAllowances.id, allowanceId));
+
+  revalidatePath('/employees');
+  revalidatePath('/payroll');
 }

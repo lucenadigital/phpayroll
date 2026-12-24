@@ -12,6 +12,7 @@ export const deductionTypeEnum = pgEnum('deduction_type', ['ONE_TIME', 'INSTALLM
 export const dtrStatusEnum = pgEnum('dtr_status', ['DRAFT', 'APPROVED']);
 export const deductionModeEnum = pgEnum('deduction_mode', ['SPLIT_50_50', 'SECOND_CUTOFF']);
 export const payrollStatusEnum = pgEnum('payroll_status', ['DRAFT', 'LOCKED']);
+export const allowanceFrequencyEnum = pgEnum('allowance_frequency', ['PER_CUTOFF', 'PER_SHIFT']);
 
 // --- 1. MULTI-TENANT WORKSPACE & GLOBAL SETTINGS ---
 export const organizations = pgTable('organizations', {
@@ -25,6 +26,7 @@ export const organizations = pgTable('organizations', {
   gracePeriodMins: integer('grace_period_mins').default(10).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   brandTheme: varchar('brand_theme', { length: 30 }).default('navy').notNull(),
+  allowancesAreTaxable: boolean('allowances_are_taxable').default(false).notNull(),
 
 });
 
@@ -97,6 +99,15 @@ export const employeeDeductions = pgTable('employee_deductions', {
   isActive: boolean('is_active').default(true).notNull(),
 });
 
+export const employeeAllowances = pgTable('employee_allowances', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  employeeId: uuid('employee_id').references(() => employees.id, { onDelete: 'cascade' }).notNull(),
+  label: varchar('label', { length: 150 }).notNull(), // e.g., "Load Allowance", "Gas Allowance"
+  frequency: allowanceFrequencyEnum('frequency').default('PER_CUTOFF').notNull(),
+  amount: decimal('amount', { precision: 10, scale: 2 }).notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+});
+
 // --- 5. DTR ENTRIES (Clean Plugin Boundary for Attendance) ---
 export const dtrEntries = pgTable('dtr_entries', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -144,4 +155,26 @@ export const payslips = pgTable('payslips', {
   philhealthEr: decimal('philhealth_er', { precision: 10, scale: 2 }).default('0.00').notNull(),
   pagibigEr: decimal('pagibig_er', { precision: 10, scale: 2 }).default('0.00').notNull(),
   integrityHash: varchar('integrity_hash', { length: 64 }).notNull(), // SHA-256 tamper check
+  allowanceBreakdownJson: jsonb('allowance_breakdown_json').default([]).notNull(),
+  totalAllowances: decimal('total_allowances', { precision: 10, scale: 2 }).default('0.00').notNull(),
+});
+
+// --- AUTH: USERS & SESSIONS (Multi-Tenant Role-Based Access) ---
+export const users = pgTable('users', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }).notNull(),
+  email: varchar('email', { length: 255 }).unique().notNull(),
+  fullName: varchar('full_name', { length: 150 }).notNull(),
+  passwordHash: text('password_hash').notNull(),
+  role: userRoleEnum('role').default('EMPLOYEE').notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const sessions = pgTable('sessions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }).unique().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
