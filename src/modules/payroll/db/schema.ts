@@ -91,6 +91,9 @@ export const employees = pgTable('employees', {
   pagibigNo: varchar('pagibig_no', { length: 30 }),
   tin: varchar('tin', { length: 30 }),
   isActive: boolean('is_active').default(true).notNull(),
+  dateHired: date('date_hired'),
+  employmentStatus: varchar('employment_status', { length: 20 }).default('ACTIVE').notNull(),
+  separatedOn: date('separated_on'), // last working day
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   uniqueIndex('idx_org_employee_code').on(t.organizationId, t.employeeCode),

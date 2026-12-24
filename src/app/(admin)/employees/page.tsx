@@ -3,7 +3,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db, employees, employeeDeductions, employeeAllowances } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
 import { requireRole } from '@/modules/payroll/auth/session';
-import { removeEmployeeAllowance } from '@/modules/payroll/actions/employees';
+import { EditEmployeeForm } from '@/components/employees/EditEmployeeForm';
+import { removeEmployeeAllowance, removeEmployeeDeduction } from '@/modules/payroll/actions/employees';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import {
   AddEmployeeForm,
@@ -42,7 +43,7 @@ export default async function EmployeesPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Active Roster ({roster.length})</h2>
+        <h2 className="text-sm font-semibold">Employees ({roster.filter((e) => e.isActive).length} active of {roster.length})</h2>
         {roster.map((emp) => {
           const empDeds = deductions.filter((d) => d.employeeId === emp.id);
           const empAlls = allowances.filter((a) => a.employeeId === emp.id);
@@ -50,7 +51,7 @@ export default async function EmployeesPage() {
           return (
             <SmoothCollapse
               key={emp.id}
-              title={`${emp.lastName}, ${emp.firstName} (${emp.employeeCode})`}
+              title={`${emp.lastName}, ${emp.firstName} (${emp.employeeCode})${emp.isActive ? '' : ' - ' + emp.employmentStatus.replace('_', ' ')}`}
               subtitle={`SSS: ${emp.sssNo || '—'} • PhilHealth: ${emp.philhealthNo || '—'} • Pag-IBIG: ${emp.pagibigNo || '—'}`}
               badge={
                 <div className="flex items-center gap-1.5">
@@ -66,6 +67,8 @@ export default async function EmployeesPage() {
               }
             >
               <div className="space-y-4 text-xs">
+                <EditEmployeeForm emp={emp} />
+
                 {/* Allowances Section */}
                 <div className="space-y-2 rounded-lg border border-line bg-surface/40 p-3">
                   <p className="font-semibold text-ink">Allowances (Load, Gas, Field / Variable)</p>
@@ -119,6 +122,21 @@ export default async function EmployeesPage() {
                           </span>
                           <span>
                             ₱{d.amountPerCutoff}/cutoff • Bal: <strong>₱{d.remainingBalance}</strong>
+                            <form
+                              className="ml-3 inline"
+                              action={async () => {
+                                'use server';
+                                await removeEmployeeDeduction(d.id);
+                              }}
+                            >
+                              <ConfirmButton
+                                message={`Remove "${d.label}"? The balance of ₱${d.remainingBalance} will no longer be collected.`}
+                                confirmLabel="Remove"
+                                className="text-[11px] text-rose-600 hover:underline"
+                              >
+                                Remove
+                              </ConfirmButton>
+                            </form>
                           </span>
                         </div>
                       ))}

@@ -31,6 +31,10 @@ export default async function DtrPage() {
     db.select().from(dtrEntries).where(eq(dtrEntries.organizationId, org.id)).orderBy(desc(dtrEntries.shiftStart)),
   ]);
 
+  // Former employees stay selectable for 31 days so their last cutoff can be encoded
+  const recent = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
+  const selectable = roster.filter((e) => !e.separatedOn || e.separatedOn >= recent);
+
   const rows = entries.map((row) => {
     const emp = roster.find((e) => e.id === row.employeeId);
     const site = sites.find((s) => s.id === row.siteId);
@@ -89,7 +93,7 @@ export default async function DtrPage() {
             Make sure you have at least 1 Employee and 1 Site registered before logging DTRs.
           </p>
         ) : (
-          <AddDtrForm isBusiness={org.businessType === 'BUSINESS'} employees={roster} sites={sites} />
+          <AddDtrForm isBusiness={org.businessType === 'BUSINESS'} employees={selectable} sites={sites} />
         )}
       </section>
 

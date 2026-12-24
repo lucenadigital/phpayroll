@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, employees, employeeDeductions, employeeAllowances } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
@@ -157,5 +157,37 @@ export async function removeEmployeeAllowance(allowanceId: string) {
     .where(and(eq(employeeAllowances.id, allowanceId), inArray(employeeAllowances.employeeId, orgEmployeeIds)));
 
   revalidatePath('/employees');
+  revalidatePath('/payroll');
+}
+
+const updateSchema = employeeSchema.extend({
+  id: z.string().uuid(),
+  dateHired: z.string(),
+  employmentStatus: z.enum(['ACTIVE', 'RESIGNED', 'TERMINATED', 'CONTRACT_ENDED']),
+  separatedOn: z.string(),
+});
+
+export async function updateEmployee(formData: FormData) {
+  const user = await requireRole(['ADMIN', 'ACCOUNTANT']);
+  const parsed = updateSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: 'Please fill in the ID code, first name and last name.' };
+  const { id, dateHired, separatedOn, ...data } = parsed.data;
+  const left = data.employmentStatus !== 'ACTIVE';
+  if (left && !separatedOn) return { error: 'Enter the last working day.' };
+
+  const [duplicate] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.organizationId, user.organizationId), eq(employees.employeeCode, data.employeeCode), ne(employees.id, id)))
+    .limit(1);
+  if (duplicate) return { error: `Employee ID ${data.employeeCode} is already used in your company.` };
+
+  await db
+    .update(employees)
+    .set({ ...data, dateHired: dateHired || null, separatedOn: left ? separatedOn : null, isActive: !left })
+    .where(and(eq(employees.id, id), eq(employees.organizationId, user.organizationId)));
+
+  revalidatePath('/employees');
+  revalidatePath('/dtr');
   revalidatePath('/payroll');
 }

@@ -28,7 +28,7 @@ export async function createDtrEntry(formData: FormData) {
 
   // Verify both employee and site belong to the caller's organization
   const [emp] = await db
-    .select({ id: employees.id })
+    .select({ id: employees.id, separatedOn: employees.separatedOn })
     .from(employees)
     .where(and(eq(employees.id, parsed.employeeId), eq(employees.organizationId, org.id)))
     .limit(1);
@@ -83,6 +83,10 @@ export async function createDtrEntry(formData: FormData) {
   }
   const needsApproval =
     org.businessType === 'BUSINESS' && workedMinutes > Number(org.regularHoursPerDay) * 60;
+
+  if (emp.separatedOn && dutyDateStr > emp.separatedOn) {
+    return { error: `This employee's last working day was ${emp.separatedOn}.` };
+  }
 
   // Reject a shift that overlaps one already logged for this employee
   const [overlap] = await db
