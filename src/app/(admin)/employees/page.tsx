@@ -1,6 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db, employees, employeeDeductions, employeeAllowances } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { requireRole } from '@/modules/payroll/auth/session';
 import { removeEmployeeAllowance } from '@/modules/payroll/actions/employees';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import {
@@ -10,12 +12,19 @@ import {
 } from '@/components/employees/EmployeeForms';
 
 export default async function EmployeesPage() {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
 
   const [roster, deductions, allowances] = await Promise.all([
     db.select().from(employees).where(eq(employees.organizationId, org.id)),
-    db.select().from(employeeDeductions).where(eq(employeeDeductions.isActive, true)),
-    db.select().from(employeeAllowances).where(eq(employeeAllowances.isActive, true)),
+    db.select().from(employeeDeductions).where(and(
+      eq(employeeDeductions.isActive, true),
+      inArray(employeeDeductions.employeeId, db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id)))
+    )),
+    db.select().from(employeeAllowances).where(and(
+      eq(employeeAllowances.isActive, true),
+      inArray(employeeAllowances.employeeId, db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id)))
+    )),
   ]);
 
   return (
@@ -81,12 +90,11 @@ export default async function EmployeesPage() {
                                 await removeEmployeeAllowance(a.id);
                               }}
                             >
-                              <button
-                                type="submit"
+                              <ConfirmButton message={`Remove the allowance "${a.label}"?`} confirmLabel="Remove"
                                 className="text-[11px] text-rose-600 hover:underline"
                               >
                                 Remove
-                              </button>
+                              </ConfirmButton>
                             </form>
                           </div>
                         </div>

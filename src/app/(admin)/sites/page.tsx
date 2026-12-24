@@ -1,10 +1,13 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { db, clientCompanies, clientSites, siteRateCards } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { hasClientBilling } from '@/modules/payroll/db/features';
+import { requireRole } from '@/modules/payroll/auth/session';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { AddCompanyForm, AddSiteForm, UpdateRateForm } from '@/components/sites/SiteForms';
 
 export default async function SitesPage() {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
 
   const companies = await db
@@ -20,36 +23,46 @@ export default async function SitesPage() {
   const rates = await db
     .select()
     .from(siteRateCards)
+    .where(
+      inArray(
+        siteRateCards.siteId,
+        db.select({ id: clientSites.id }).from(clientSites).where(eq(clientSites.organizationId, org.id))
+      )
+    )
     .orderBy(desc(siteRateCards.effectiveDate));
+
+  const isAgency = hasClientBilling(org);
 
   return (
     <main className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Client Sites & Rate Cards</h1>
+        <h1 className="text-2xl font-bold">{isAgency ? 'Client Sites & Rate Cards' : 'Branches & Rate Cards'}</h1>
         <p className="text-sm text-ink-muted">
-          Assign distinct daily rates per client post (e.g., Store A vs. Store B) with effective dates
+          Assign daily rates per {isAgency ? 'client post' : 'branch'} with effective dates
         </p>
       </header>
 
       {/* Add Client Company */}
-      <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
-        <h2 className="mb-3 text-sm font-semibold">1. Register Client Company</h2>
-        <AddCompanyForm />
-      </section>
+      {isAgency && (
+        <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
+          <h2 className="mb-3 text-sm font-semibold">1. Register Client Company</h2>
+          <AddCompanyForm />
+        </section>
+      )}
 
       {/* Add Site & Initial Rate Card */}
       <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
-        <h2 className="mb-3 text-sm font-semibold">2. Add Client Site / Post & Initial Rate</h2>
-        {companies.length === 0 ? (
+        <h2 className="mb-3 text-sm font-semibold">{isAgency ? '2. Add Client Site / Post & Initial Rate' : 'Add Branch & Initial Rate'}</h2>
+        {isAgency && companies.length === 0 ? (
           <p className="text-xs text-ink-muted">Add a client company above first before creating sites.</p>
         ) : (
-          <AddSiteForm companies={companies} />
+          <AddSiteForm companies={companies} isBusiness={!isAgency} />
         )}
       </section>
 
       {/* Active Sites & Rate History */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Active Client Posts ({sites.length})</h2>
+        <h2 className="text-sm font-semibold">{isAgency ? 'Active Client Posts' : 'Branches'} ({sites.length})</h2>
         {sites.map((site) => {
           const company = companies.find((c) => c.id === site.companyId);
           const siteRates = rates.filter((r) => r.siteId === site.id);
@@ -59,9 +72,9 @@ export default async function SitesPage() {
             <SmoothCollapse
               key={site.id}
               defaultOpen
-              title={`${site.siteName} (${company?.name ?? 'Client'})`}
-              subtitle={`${site.requiredStaffPerShift} staff/shift • ${
-                site.requiresReliever ? '24/7 Post (Reliever Required)' : 'Fixed Store Hours'
+              title={isAgency ? `${site.siteName} (${company?.name ?? 'Client'})` : site.siteName}
+              subtitle={`${site.requiredStaffPerShift} staff/shift${
+                isAgency ? ` • ${site.requiresReliever ? '24/7 Post (Reliever Required)' : 'Fixed Store Hours'}` : ''
               }`}
               badge={
                 <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">

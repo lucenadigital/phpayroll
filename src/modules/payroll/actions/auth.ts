@@ -24,6 +24,7 @@ const createUserSchema = z.object({
 
 const registerCompanySchema = z.object({
   companyName: z.string().min(2, 'Company or agency name is required'),
+  businessType: z.enum(['AGENCY', 'BUSINESS']),
   fullName: z.string().min(2, 'Administrator full name is required'),
   email: z.string().email('Valid email is required'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
@@ -76,6 +77,7 @@ export async function setupFirstAdminAction(formData: FormData) {
 export async function registerNewCompanyAction(formData: FormData) {
   const parsed = registerCompanySchema.parse({
     companyName: String(formData.get('companyName') || '').trim(),
+    businessType: String(formData.get('businessType') || ''),
     fullName: String(formData.get('fullName') || '').trim(),
     email: String(formData.get('email') || '').trim().toLowerCase(),
     password: String(formData.get('password') || ''),
@@ -96,9 +98,10 @@ export async function registerNewCompanyAction(formData: FormData) {
     .insert(organizations)
     .values({
       name: parsed.companyName,
+      businessType: parsed.businessType,
       planTier: 'FREE',
       regularHoursPerDay: '8.00',
-      defaultShiftHours: '12.00',
+      defaultShiftHours: parsed.businessType === 'AGENCY' ? '12.00' : '8.00',
       overtimeMultiplier: '1.2500',
       nightDiffMultiplier: '0.1000',
       gracePeriodMins: 0,

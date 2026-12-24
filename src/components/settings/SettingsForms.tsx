@@ -20,7 +20,7 @@ interface OrgProps {
   };
 }
 
-export function OrgSettingsForm({ org }: OrgProps) {
+export function OrgSettingsForm({ org, showBilling = true }: OrgProps & { showBilling?: boolean }) {
   return (
     <form action={updateOrgSettings} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div className="sm:col-span-3">
@@ -134,7 +134,7 @@ export function OrgSettingsForm({ org }: OrgProps) {
       </div>
 
       {/* DOLE DO 150-16 Client Billing & VAT Rules */}
-      <div className="sm:col-span-3 rounded-lg border border-line bg-surface p-3 space-y-3">
+      <div className={showBilling ? 'sm:col-span-3 rounded-lg border border-line bg-surface p-3 space-y-3' : 'hidden'}>
         <div>
           <span className="text-xs font-semibold text-ink">
             Client Billing (SOA) Margin &amp; BIR VAT Basis

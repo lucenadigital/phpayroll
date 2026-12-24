@@ -94,7 +94,7 @@ export function BatchPayrollView({ rows, cutoffStart, cutoffEnd }: Props) {
                 <th className="px-4 py-2.5 text-right">Gov Ded (EE)</th>
                 <th className="px-4 py-2.5 text-right">Vale / Other</th>
                 <th className="px-4 py-2.5 text-right">Net Pay</th>
-                <th className="px-4 py-2.5 text-right">Client ER Share</th>
+                <th className="px-4 py-2.5 text-right">Employer Share</th>
                 <th className="px-4 py-2.5 text-right">Inspect</th>
               </tr>
             </thead>

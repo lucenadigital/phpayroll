@@ -1,8 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import Decimal from 'decimal.js';
+import type { BatchItem } from 'drizzle-orm/batch';
 import {
   db,
   employees,
@@ -15,6 +16,7 @@ import {
   payslips,
 } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
+import { requireRole } from '../auth/session';
 import { generateCutoffPayslip } from '../engine/calculator';
 import { HolidayType } from '../engine/types';
 
@@ -23,6 +25,7 @@ export async function finalizePayrollRun(params: {
   cutoffEnd: string;
   payDate: string;
 }) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
 
   // Prevent locking the exact same cutoff twice
@@ -32,14 +35,14 @@ export async function finalizePayrollRun(params: {
     .where(
       and(
         eq(payrollRuns.organizationId, org.id),
-        eq(payrollRuns.cutoffStart, params.cutoffStart),
-        eq(payrollRuns.cutoffEnd, params.cutoffEnd),
+        lte(payrollRuns.cutoffStart, params.cutoffEnd),
+        gte(payrollRuns.cutoffEnd, params.cutoffStart),
         eq(payrollRuns.status, 'LOCKED')
       )
     );
 
   if (existing.length > 0) {
-    throw new Error('This cutoff period is already locked and finalized.');
+    return { error: 'These dates overlap a cutoff that is already locked.' };
   }
 
   const startTs = new Date(`${params.cutoffStart}T00:00:00+08:00`);
@@ -60,24 +63,36 @@ export async function finalizePayrollRun(params: {
           lte(dtrEntries.shiftStart, endTs)
         )
       ),
-    db.select().from(employeeDeductions).where(eq(employeeDeductions.isActive, true)),
-    db.select().from(employeeAllowances).where(eq(employeeAllowances.isActive, true)),
+    db.select().from(employeeDeductions).where(and(
+      eq(employeeDeductions.isActive, true),
+      inArray(employeeDeductions.employeeId, db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id)))
+    )),
+    db.select().from(employeeAllowances).where(and(
+      eq(employeeAllowances.isActive, true),
+      inArray(employeeAllowances.employeeId, db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id)))
+    )),
   ]);
+
+  if (cutoffDtrs.some((d) => d.otStatus === 'PENDING')) {
+    return { error: 'Approve or reject all pending overtime on the DTR page first.' };
+  }
 
   const holidayMap: Record<string, HolidayType> = {};
   for (const h of holidaysRows) holidayMap[h.holidayDate] = h.holidayType;
 
-  const [run] = await db
+  const runId = crypto.randomUUID();
+  const insertRun = db
     .insert(payrollRuns)
     .values({
+      id: runId,
       organizationId: org.id,
       cutoffStart: params.cutoffStart,
       cutoffEnd: params.cutoffEnd,
       payDate: params.payDate,
       deductionMode: 'SPLIT_50_50',
       status: 'LOCKED',
-    })
-    .returning();
+    });
+  const writes: BatchItem<'pg'>[] = [];
 
   for (const emp of roster) {
     const empDtrs = cutoffDtrs.filter((d) => d.employeeId === emp.id);
@@ -114,14 +129,16 @@ export async function finalizePayrollRun(params: {
         shiftStart: d.shiftStart,
         shiftEnd: d.shiftEnd,
         isRestDay: d.isRestDay,
+        breakMinutes: d.breakMinutes,
+        payOvertime: d.otStatus === 'APPROVED',
         dailyRate: d.appliedDailyRate,
         ecolaDaily: d.appliedEcolaDaily,
         isMinimumWage: true,
       })),
     });
 
-    await db.insert(payslips).values({
-      payrollRunId: run.id,
+    writes.push(db.insert(payslips).values({
+      payrollRunId: runId,
       employeeId: emp.id,
       siteBreakdownJson: computed.shifts,
       allowanceBreakdownJson: computed.allowances,
@@ -138,21 +155,26 @@ export async function finalizePayrollRun(params: {
       philhealthEr: computed.philhealthEr,
       pagibigEr: computed.pagibigEr,
       integrityHash: computed.integrityHash,
-    });
+    }));
 
     // Deduct installment / Vale balances automatically
+    let collectable = new Decimal(computed.customDeductions);
     for (const ded of empDeds) {
-      const applied = Decimal.min(ded.amountPerCutoff, ded.remainingBalance);
+      const applied = Decimal.min(ded.amountPerCutoff, ded.remainingBalance, collectable);
+      collectable = collectable.minus(applied);
       const nextBal = new Decimal(ded.remainingBalance).minus(applied);
-      await db
+      writes.push(db
         .update(employeeDeductions)
         .set({
           remainingBalance: nextBal.toFixed(2),
           isActive: nextBal.gt(0),
         })
-        .where(eq(employeeDeductions.id, ded.id));
+        .where(eq(employeeDeductions.id, ded.id)));
     }
   }
+
+  // Neon runs a batch as one transaction: everything saves, or nothing does
+  await db.batch([insertRun, ...writes]);
 
   revalidatePath('/payroll');
   revalidatePath('/employees');

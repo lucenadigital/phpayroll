@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import {
   db,
   clientCompanies,
@@ -13,6 +13,7 @@ import {
   holidayCalendar,
 } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
+import { requireRole } from '../auth/session';
 
 export interface SeedPayload {
   holidays: { holidayDate: string; name: string; holidayType: 'REGULAR' | 'SPECIAL_NON_WORKING' | 'SPECIAL_WORKING' }[];
@@ -38,14 +39,38 @@ export interface SeedPayload {
   }[];
 }
 
+function assertNotProduction() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Dev tools are disabled in production.');
+  }
+}
+
 export async function exportOrgJson(): Promise<string> {
+  assertNotProduction();
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
   const [companies, sites, rates, roster, deds, dtrs, holidays] = await Promise.all([
     db.select().from(clientCompanies).where(eq(clientCompanies.organizationId, org.id)),
     db.select().from(clientSites).where(eq(clientSites.organizationId, org.id)),
-    db.select().from(siteRateCards),
+    db
+      .select()
+      .from(siteRateCards)
+      .where(
+        inArray(
+          siteRateCards.siteId,
+          db.select({ id: clientSites.id }).from(clientSites).where(eq(clientSites.organizationId, org.id))
+        )
+      ),
     db.select().from(employees).where(eq(employees.organizationId, org.id)),
-    db.select().from(employeeDeductions),
+    db
+      .select()
+      .from(employeeDeductions)
+      .where(
+        inArray(
+          employeeDeductions.employeeId,
+          db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id))
+        )
+      ),
     db.select().from(dtrEntries).where(eq(dtrEntries.organizationId, org.id)),
     db.select().from(holidayCalendar).where(eq(holidayCalendar.organizationId, org.id)),
   ]);
@@ -54,6 +79,8 @@ export async function exportOrgJson(): Promise<string> {
 }
 
 export async function importSeedJson(rawJson: string) {
+  assertNotProduction();
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
   const data: SeedPayload = JSON.parse(rawJson);
 
@@ -137,6 +164,8 @@ export async function importSeedJson(rawJson: string) {
 }
 
 export async function clearOrgData() {
+  assertNotProduction();
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
   await db.delete(dtrEntries).where(eq(dtrEntries.organizationId, org.id));
   await db.delete(employees).where(eq(employees.organizationId, org.id));

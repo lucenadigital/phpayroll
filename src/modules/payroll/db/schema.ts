@@ -14,10 +14,13 @@ export const deductionModeEnum = pgEnum('deduction_mode', ['SPLIT_50_50', 'SECON
 export const payrollStatusEnum = pgEnum('payroll_status', ['DRAFT', 'LOCKED']);
 export const allowanceFrequencyEnum = pgEnum('allowance_frequency', ['PER_CUTOFF', 'PER_SHIFT']);
 
+export const businessTypeEnum = pgEnum('business_type', ['AGENCY', 'BUSINESS']);
+
 // --- 1. MULTI-TENANT WORKSPACE & GLOBAL SETTINGS ---
 export const organizations = pgTable('organizations', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),
+  businessType: businessTypeEnum('business_type').default('AGENCY').notNull(),
   planTier: planTierEnum('plan_tier').default('FREE').notNull(), // FREE vs PRO (selfies/NFC)
   regularHoursPerDay: decimal('regular_hours_per_day', { precision: 4, scale: 2 }).default('8.00').notNull(),
   defaultShiftHours: decimal('default_shift_hours', { precision: 4, scale: 2 }).default('12.00').notNull(),
@@ -89,7 +92,9 @@ export const employees = pgTable('employees', {
   tin: varchar('tin', { length: 30 }),
   isActive: boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+}, (t) => [
+  uniqueIndex('idx_org_employee_code').on(t.organizationId, t.employeeCode),
+]);
 
 export const employeeDeductions = pgTable('employee_deductions', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -119,6 +124,8 @@ export const dtrEntries = pgTable('dtr_entries', {
   shiftStart: timestamp('shift_start', { withTimezone: true }).notNull(), // Exact start (enables midnight split!)
   shiftEnd: timestamp('shift_end', { withTimezone: true }).notNull(),     // Exact end
   isRestDay: boolean('is_rest_day').default(false).notNull(),
+  breakMinutes: integer('break_minutes').default(0).notNull(), // unpaid
+  otStatus: varchar('ot_status', { length: 10 }).$type<'APPROVED' | 'PENDING' | 'REJECTED'>().default('APPROVED').notNull(),
   appliedDailyRate: decimal('applied_daily_rate', { precision: 10, scale: 2 }).notNull(), // Rate snapshot
   appliedEcolaDaily: decimal('applied_ecola_daily', { precision: 10, scale: 2 }).default('0.00').notNull(),
   status: dtrStatusEnum('status').default('DRAFT').notNull(),

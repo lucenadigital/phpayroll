@@ -36,7 +36,13 @@ export function AddCompanyForm() {
   );
 }
 
-export function AddSiteForm({ companies }: { companies: { id: string; name: string }[] }) {
+export function AddSiteForm({
+  companies,
+  isBusiness = false,
+}: {
+  companies: { id: string; name: string }[];
+  isBusiness?: boolean;
+}) {
   const ref = useRef<HTMLFormElement>(null);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -49,6 +55,7 @@ export function AddSiteForm({ companies }: { companies: { id: string; name: stri
       }}
       className="grid grid-cols-1 gap-3 sm:grid-cols-6"
     >
+      {!isBusiness && (
       <select
         name="companyId"
         required
@@ -59,12 +66,13 @@ export function AddSiteForm({ companies }: { companies: { id: string; name: stri
           <option key={c.id} value={c.id}>{c.name}</option>
         ))}
       </select>
+      )}
 
       <input
         name="siteName"
         required
-        placeholder="Site / Post (e.g., Store A - Lucena)"
-        className="rounded-lg border border-line bg-surface px-3 py-2 text-xs sm:col-span-2"
+        placeholder={isBusiness ? 'Branch name (e.g., Main Branch)' : 'Site / Post (e.g., Store A - Lucena)'}
+        className={`rounded-lg border border-line bg-surface px-3 py-2 text-xs ${isBusiness ? 'sm:col-span-4' : 'sm:col-span-2'}`}
       />
 
       <input
@@ -96,10 +104,12 @@ export function AddSiteForm({ companies }: { companies: { id: string; name: stri
               className="w-14 rounded border border-line bg-surface px-2 py-1 text-ink"
             />
           </label>
-          <label className="flex items-center gap-1.5">
-            <input name="requiresReliever" type="checkbox" defaultChecked />
-            <span>24/7 Post (Requires Reliever)</span>
-          </label>
+          {!isBusiness && (
+            <label className="flex items-center gap-1.5">
+              <input name="requiresReliever" type="checkbox" defaultChecked />
+              <span>24/7 Post (Requires Reliever)</span>
+            </label>
+          )}
           <label className="flex items-center gap-1.5">
             <input name="isMinimumWage" type="checkbox" defaultChecked />
             <span>Minimum Wage (BIR Tax Exempt)</span>
@@ -110,7 +120,7 @@ export function AddSiteForm({ companies }: { companies: { id: string; name: stri
           type="submit"
           className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
         >
-          + Add Site & Rate Card
+          {isBusiness ? '+ Add Branch & Rate Card' : '+ Add Site & Rate Card'}
         </button>
       </div>
     </form>

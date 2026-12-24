@@ -1,6 +1,9 @@
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { desc, eq } from 'drizzle-orm';
 import { db, employees, clientSites, dtrEntries } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { requireRole } from '@/modules/payroll/auth/session';
+import { decideOvertime } from '@/modules/payroll/actions/dtr';
 import { AddDtrForm } from '@/components/dtr/DtrForm';
 import { DtrLogTabs } from '@/components/dtr/DtrLogTabs';
 
@@ -19,6 +22,7 @@ function toManilaDateKey(d: Date) {
 }
 
 export default async function DtrPage() {
+  const user = await requireRole(['ADMIN', 'ACCOUNTANT', 'TIMEKEEPER']);
   const org = await getOrCreateDefaultOrg();
 
   const [roster, sites, entries] = await Promise.all([
@@ -35,13 +39,15 @@ export default async function DtrPage() {
       employeeName: emp ? `${emp.lastName}, ${emp.firstName}` : 'Unknown',
       siteId: row.siteId,
       siteName: site?.siteName ?? 'Unknown',
-      shiftWindowLabel: `${fmtManila(row.shiftStart)} → ${fmtManila(row.shiftEnd)}`,
+      shiftWindowLabel: `${fmtManila(row.shiftStart)} → ${fmtManila(row.shiftEnd)}${row.breakMinutes ? ` (${row.breakMinutes}m break)` : ''}`,
       dateKey: toManilaDateKey(row.shiftStart),
       isRestDay: row.isRestDay,
       appliedDailyRate: row.appliedDailyRate,
       status: row.status,
     };
   });
+
+  const otQueue = entries.filter((e) => e.otStatus !== 'APPROVED');
 
   return (
     <main className="space-y-6">
@@ -52,6 +58,30 @@ export default async function DtrPage() {
         </p>
       </header>
 
+      {otQueue.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-line bg-card p-4 text-xs">
+          <h2 className="text-sm font-semibold">Overtime not approved ({otQueue.length})</h2>
+          {otQueue.map((e) => {
+            const row = rows[entries.indexOf(e)];
+            return (
+              <div key={e.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{row.employeeName}: {row.shiftWindowLabel} [{e.otStatus}]</span>
+                {user.role !== 'TIMEKEEPER' && (
+                  <span className="flex gap-2">
+                    <form action={decideOvertime.bind(null, e.id, 'APPROVED')}>
+                      <button className="rounded border border-line px-2 py-1 font-medium">Approve</button>
+                    </form>
+                    <form action={decideOvertime.bind(null, e.id, 'REJECTED')}>
+                      <ConfirmButton message={`Reject the overtime of ${row.employeeName}?`} confirmLabel="Reject" className="rounded border border-line px-2 py-1 text-red-600">Reject</ConfirmButton>
+                    </form>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
         <h2 className="mb-3 text-sm font-semibold">Encode Work Shift</h2>
         {roster.length === 0 || sites.length === 0 ? (
@@ -59,7 +89,7 @@ export default async function DtrPage() {
             Make sure you have at least 1 Employee and 1 Site registered before logging DTRs.
           </p>
         ) : (
-          <AddDtrForm employees={roster} sites={sites} />
+          <AddDtrForm isBusiness={org.businessType === 'BUSINESS'} employees={roster} sites={sites} />
         )}
       </section>
 

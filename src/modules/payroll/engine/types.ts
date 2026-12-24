@@ -15,6 +15,8 @@ export interface DtrInput {
   shiftStart: Date;
   shiftEnd: Date;
   isRestDay: boolean;
+  breakMinutes?: number;
+  payOvertime?: boolean; // false while overtime is pending or rejected
   dailyRate: string;            // e.g., "645.00"
   ecolaDaily: string;           // e.g., "0.00"
   isMinimumWage: boolean;

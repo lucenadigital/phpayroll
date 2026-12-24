@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import { Info, Table2, FileText } from 'lucide-react';
 import {
@@ -11,10 +11,13 @@ import {
   employeeDeductions,
   employeeAllowances,
   payrollRuns,
+  payslips,
 } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { hasClientBilling } from '@/modules/payroll/db/features';
+import { requireRole } from '@/modules/payroll/auth/session';
 import { generateCutoffPayslip } from '@/modules/payroll/engine/calculator';
-import { HolidayType } from '@/modules/payroll/engine/types';
+import { HolidayType, ShiftPayResult, AllowanceResult } from '@/modules/payroll/engine/types';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { PaySlipPrint } from '@/components/ui/PaySlipPrint';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -27,6 +30,7 @@ interface PageProps {
 }
 
 export default async function PayrollPage({ searchParams }: PageProps) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const { employeeId, start = '2026-12-01', end = '2026-12-15', view = 'single' } = await searchParams;
   const org = await getOrCreateDefaultOrg();
 
@@ -48,8 +52,14 @@ export default async function PayrollPage({ searchParams }: PageProps) {
           lte(dtrEntries.shiftStart, endTs)
         )
       ),
-    db.select().from(employeeDeductions).where(eq(employeeDeductions.isActive, true)),
-    db.select().from(employeeAllowances).where(eq(employeeAllowances.isActive, true)),
+    db.select().from(employeeDeductions).where(and(
+      eq(employeeDeductions.isActive, true),
+      inArray(employeeDeductions.employeeId, db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id)))
+    )),
+    db.select().from(employeeAllowances).where(and(
+      eq(employeeAllowances.isActive, true),
+      inArray(employeeAllowances.employeeId, db.select({ id: employees.id }).from(employees).where(eq(employees.organizationId, org.id)))
+    )),
     db
       .select()
       .from(payrollRuns)
@@ -79,7 +89,10 @@ export default async function PayrollPage({ searchParams }: PageProps) {
   for (const h of holidaysRows) holidayMap[h.holidayDate] = h.holidayType;
 
   // Compute all employees in this cutoff once
-  const allComputed: BatchPayRow[] = roster
+  // A locked cutoff shows what was saved, never a recalculation
+  const saved = lockedRun ? await db.select().from(payslips).where(eq(payslips.payrollRunId, lockedRun.id)) : [];
+
+  const liveRows: BatchPayRow[] = lockedRun ? [] : roster
     .map((emp): BatchPayRow | null => {
       const empDtrs = cutoffDtrs.filter((d) => d.employeeId === emp.id);
       if (empDtrs.length === 0) return null;
@@ -115,6 +128,8 @@ export default async function PayrollPage({ searchParams }: PageProps) {
           shiftStart: d.shiftStart,
           shiftEnd: d.shiftEnd,
           isRestDay: d.isRestDay,
+          breakMinutes: d.breakMinutes,
+          payOvertime: d.otStatus === 'APPROVED',
           dailyRate: d.appliedDailyRate,
           ecolaDaily: d.appliedEcolaDaily,
           isMinimumWage: true,
@@ -132,7 +147,7 @@ export default async function PayrollPage({ searchParams }: PageProps) {
         agencyName: org.name,
         agencyAddress: 'Lucena City, Quezon Province',
         cutoffLabel: `${start} to ${end}`,
-        payDateLabel: lockedRun?.payDate ?? new Date().toISOString().slice(0, 10),
+        payDateLabel: new Date().toISOString().slice(0, 10),
         employeeCode: emp.employeeCode,
         employeeName: `${emp.lastName}, ${emp.firstName}`,
         sssNo: emp.sssNo ?? undefined,
@@ -144,6 +159,27 @@ export default async function PayrollPage({ searchParams }: PageProps) {
       };
     })
     .filter((x): x is BatchPayRow => x !== null);
+
+  const savedRows: BatchPayRow[] = saved.flatMap((slip) => {
+    const emp = roster.find((e) => e.id === slip.employeeId);
+    if (!emp || !lockedRun) return [];
+    return [{
+      ...slip,
+      shifts: slip.siteBreakdownJson as ShiftPayResult[],
+      allowances: slip.allowanceBreakdownJson as AllowanceResult[],
+      agencyName: org.name,
+      agencyAddress: 'Philippines',
+      cutoffLabel: `${lockedRun.cutoffStart} to ${lockedRun.cutoffEnd}`,
+      payDateLabel: lockedRun.payDate,
+      employeeCode: emp.employeeCode,
+      employeeName: `${emp.lastName}, ${emp.firstName}`,
+      sssNo: emp.sssNo ?? undefined,
+      philhealthNo: emp.philhealthNo ?? undefined,
+      pagibigNo: emp.pagibigNo ?? undefined,
+      totalEmployerShare: new Decimal(slip.sssEr).plus(slip.ecEr).plus(slip.philhealthEr).plus(slip.pagibigEr).toFixed(2),
+    }];
+  });
+  const allComputed = lockedRun ? savedRows : liveRows;
 
   const guardOptions = roster.map((g) => {
     const empSiteIds = new Set(cutoffDtrs.filter((d) => d.employeeId === g.id).map((d) => d.siteId));
@@ -200,6 +236,12 @@ export default async function PayrollPage({ searchParams }: PageProps) {
         lockedPayDate={lockedRun?.payDate}
       />
 
+      {!lockedRun && cutoffDtrs.some((d) => d.otStatus === 'PENDING') && (
+        <p className="rounded-lg border border-line bg-card p-3 text-xs font-semibold text-amber-700">
+          Some overtime is still pending and is not included. <Link href="/dtr" className="underline">Review it on DTR</Link>.
+        </p>
+      )}
+
       {view === 'batch' ? (
         <BatchPayrollView rows={allComputed} cutoffStart={start} cutoffEnd={end} />
       ) : (
@@ -214,15 +256,15 @@ export default async function PayrollPage({ searchParams }: PageProps) {
 
           {selectedSlip && (
             <SmoothCollapse
-              title="Employer Statutory Shares (Client-Billable Preview)"
-              subtitle="Saved per cutoff for Phase 2 Client Statement of Account billing"
+              title="Employer Statutory Shares"
+              subtitle={hasClientBilling(org) ? 'Used in client Statement of Account billing' : 'Paid by the company on top of salary'}
               badge={
-                <Tooltip label="Billed to hiring client store under DOLE DO 150-16">
+                hasClientBilling(org) ? <Tooltip label="Billed to hiring client store under DOLE DO 150-16">
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
                     <Info className="h-3.5 w-3.5" />
                     Client Billing Data
                   </span>
-                </Tooltip>
+                </Tooltip> : undefined
               }
             >
               <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">

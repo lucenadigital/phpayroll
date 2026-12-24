@@ -1,9 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, clientCompanies, clientSites, siteRateCards } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
+import { hasClientBilling } from '../db/features';
+import { requireRole } from '../auth/session';
 
 const companySchema = z.object({
   name: z.string().min(2, 'Company name is required'),
@@ -12,7 +15,7 @@ const companySchema = z.object({
 });
 
 const siteSchema = z.object({
-  companyId: z.string().uuid(),
+  companyId: z.string().uuid().optional(), // not sent by stores
   siteName: z.string().min(2, 'Site name is required'),
   requiredStaffPerShift: z.coerce.number().int().min(1).default(1),
   requiresReliever: z.boolean().default(true),
@@ -31,7 +34,11 @@ const rateCardSchema = z.object({
 });
 
 export async function createClientCompany(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
+  if (!hasClientBilling(org)) {
+    throw new Error('Client companies are only for agencies.');
+  }
   const parsed = companySchema.parse({
     name: formData.get('name'),
     address: formData.get('address') || '',
@@ -49,9 +56,10 @@ export async function createClientCompany(formData: FormData) {
 }
 
 export async function createClientSiteWithRate(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
   const parsed = siteSchema.parse({
-    companyId: formData.get('companyId'),
+    companyId: formData.get('companyId') || undefined,
     siteName: formData.get('siteName'),
     requiredStaffPerShift: formData.get('requiredStaffPerShift'),
     requiresReliever: formData.get('requiresReliever') === 'on',
@@ -61,11 +69,39 @@ export async function createClientSiteWithRate(formData: FormData) {
     isMinimumWage: formData.get('isMinimumWage') === 'on',
   });
 
+  const isAgency = hasClientBilling(org);
+  if (isAgency && !parsed.companyId) {
+    throw new Error('Select a client company.');
+  }
+
+  // Stores have no clients: their branches sit under one internal record for the company itself.
+  let [company] = await db
+    .select({ id: clientCompanies.id })
+    .from(clientCompanies)
+    .where(
+      and(
+        eq(clientCompanies.organizationId, org.id),
+        isAgency ? eq(clientCompanies.id, parsed.companyId!) : undefined
+      )
+    )
+    .limit(1);
+
+  if (!company && !isAgency) {
+    [company] = await db
+      .insert(clientCompanies)
+      .values({ organizationId: org.id, name: org.name })
+      .returning({ id: clientCompanies.id });
+  }
+
+  if (!company) {
+    throw new Error('Client company not found in your organization.');
+  }
+
   const [site] = await db
     .insert(clientSites)
     .values({
       organizationId: org.id,
-      companyId: parsed.companyId,
+      companyId: company.id,
       siteName: parsed.siteName,
       requiredStaffPerShift: parsed.requiredStaffPerShift,
       requiresReliever: parsed.requiresReliever,
@@ -84,6 +120,7 @@ export async function createClientSiteWithRate(formData: FormData) {
 }
 
 export async function addSiteRateCard(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const parsed = rateCardSchema.parse({
     siteId: formData.get('siteId'),
     dailyRate: formData.get('dailyRate'),
@@ -91,6 +128,17 @@ export async function addSiteRateCard(formData: FormData) {
     effectiveDate: formData.get('effectiveDate'),
     isMinimumWage: formData.get('isMinimumWage') === 'on',
   });
+
+  const org = await getOrCreateDefaultOrg();
+  const [site] = await db
+    .select({ id: clientSites.id })
+    .from(clientSites)
+    .where(and(eq(clientSites.id, parsed.siteId), eq(clientSites.organizationId, org.id)))
+    .limit(1);
+
+  if (!site) {
+    throw new Error('Site not found in your organization.');
+  }
 
   await db.insert(siteRateCards).values(parsed);
   revalidatePath('/sites');

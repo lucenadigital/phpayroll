@@ -97,6 +97,20 @@ export function LoginForm({ isFirstSetup }: { isFirstSetup: boolean }) {
           </div>
         )}
 
+        {isRegistering && (
+          <fieldset className="space-y-1.5 text-xs text-ink">
+            <legend className="mb-1 font-medium">Do you deploy your staff to client companies?</legend>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="businessType" value="AGENCY" required />
+              <span>Yes, we are an agency (security, janitorial, manpower)</span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="businessType" value="BUSINESS" />
+              <span>No, we are a store or company with our own staff</span>
+            </label>
+          </fieldset>
+        )}
+
         {showNameField && (
           <div>
             <label htmlFor="fullName" className="mb-1 block text-xs font-medium text-ink">

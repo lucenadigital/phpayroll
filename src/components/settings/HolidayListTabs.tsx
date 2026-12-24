@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { deleteHoliday } from '@/modules/payroll/actions/settings';
@@ -79,9 +80,9 @@ export function HolidayListTabs({ holidays }: { holidays: HolidayRow[] }) {
                   await deleteHoliday(h.id);
                 }}
               >
-                <button type="submit" className="text-red-600 hover:opacity-75" title="Remove">
+                <ConfirmButton message={`Delete the holiday "${h.name}"?`} className="text-red-600 hover:opacity-75" title="Remove">
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                </ConfirmButton>
               </form>
             </div>
           ))

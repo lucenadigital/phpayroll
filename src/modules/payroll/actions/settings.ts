@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, organizations, holidayCalendar } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
+import { requireRole } from '../auth/session';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
 
 const orgSettingsSchema = z.object({
@@ -28,6 +29,7 @@ const holidaySchema = z.object({
 });
 
 export async function updateOrgSettings(formData: FormData) {
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
   const adminFeePct = Number(formData.get('adminFeePercent') ?? 15);
   const vatPct = Number(formData.get('vatPercent') ?? 12);
@@ -54,6 +56,7 @@ export async function updateOrgSettings(formData: FormData) {
 }
 
 export async function addHoliday(formData: FormData) {
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
   const parsed = holidaySchema.parse({
     holidayDate: formData.get('holidayDate'),
@@ -71,6 +74,7 @@ export async function addHoliday(formData: FormData) {
 }
 
 export async function deleteHoliday(id: string) {
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
 
   await db
@@ -82,6 +86,7 @@ export async function deleteHoliday(id: string) {
 }
 
 export async function loadDefaultPhHolidays() {
+  await requireRole(['ADMIN']);
   const org = await getOrCreateDefaultOrg();
 
   await db

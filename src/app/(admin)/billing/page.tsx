@@ -9,11 +9,13 @@ import {
   holidayCalendar,
 } from '@/modules/payroll/db/schema';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole } from '@/modules/payroll/auth/session';
 import { generateClientSoa, BillingDtrInput } from '@/modules/payroll/engine/billing';
 import { HolidayType } from '@/modules/payroll/engine/types';
 import { SoaPrint } from '@/components/billing/SoaPrint';
 import { connection } from 'next/server';
+import { redirect } from 'next/navigation';
 
 interface PageProps {
   searchParams: Promise<{
@@ -48,7 +50,7 @@ function addDays(dateStr: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function BillingContent({ searchParams }: PageProps) {
+async function BillingContent({ searchParams }: PageProps) {
 
   await connection();
   const [, org, params] = await Promise.all([
@@ -56,6 +58,8 @@ export async function BillingContent({ searchParams }: PageProps) {
     getOrCreateDefaultOrg(),
     searchParams,
   ]);
+
+  if (!hasClientBilling(org)) redirect('/payroll');
 
   const defaults = defaultCutoffDates();
   const cutoffStart = params.start || defaults.start;
@@ -120,7 +124,7 @@ export async function BillingContent({ searchParams }: PageProps) {
     siteName: site.siteName,
     shiftStart: dtr.shiftStart,
     shiftEnd: dtr.shiftEnd,
-    isRestDay: dtr.isRestDay,
+    isRestDay: dtr.isRestDay, breakMinutes: dtr.breakMinutes, payOvertime: dtr.otStatus === 'APPROVED',
     dailyRate: dtr.appliedDailyRate,
     ecolaDaily: dtr.appliedEcolaDaily ?? '0.00',
     isMinimumWage: true,

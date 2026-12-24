@@ -39,7 +39,7 @@ export function downloadPayrollRegisterCsv(
     'Allowances',
     'Custom Deductions',
     'Net Pay',
-    'Client ER Share',
+    'Employer Share',
   ];
 
   const csvLines = [headers.map(escapeCsv).join(',')];

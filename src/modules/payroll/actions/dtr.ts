@@ -1,10 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { and, desc, eq, lte } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, dtrEntries, siteRateCards, employees, clientSites } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
+import { requireRole } from '../auth/session';
 
 const dtrSchema = z.object({
   employeeId: z.string().uuid(),
@@ -15,6 +16,7 @@ const dtrSchema = z.object({
 });
 
 export async function createDtrEntry(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT', 'TIMEKEEPER']);
   const org = await getOrCreateDefaultOrg();
   const parsed = dtrSchema.parse({
     employeeId: formData.get('employeeId'),
@@ -68,7 +70,41 @@ export async function createDtrEntry(formData: FormData) {
     throw new Error('This site has no Rate Card configured yet.');
   }
 
+  const rawBreak = String(formData.get('breakMinutes') ?? '').trim();
+  const breakMinutes = rawBreak === '' ? (org.businessType === 'BUSINESS' ? 60 : 0) : Number(rawBreak);
+  const workedMinutes = (endDateObj.getTime() - startDateObj.getTime()) / 60_000 - breakMinutes;
+  if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || !(workedMinutes > 0) || workedMinutes > 24 * 60) {
+    return {
+      error:
+        endDateObj <= startDateObj
+          ? 'Time out must be after time in. For an overnight shift, set the time out to the next day.'
+          : 'Check the unpaid break and shift length (maximum 24 hours).',
+    };
+  }
+  const needsApproval =
+    org.businessType === 'BUSINESS' && workedMinutes > Number(org.regularHoursPerDay) * 60;
+
+  // Reject a shift that overlaps one already logged for this employee
+  const [overlap] = await db
+    .select({ id: dtrEntries.id })
+    .from(dtrEntries)
+    .where(
+      and(
+        eq(dtrEntries.organizationId, org.id),
+        eq(dtrEntries.employeeId, parsed.employeeId),
+        lt(dtrEntries.shiftStart, endDateObj),
+        gt(dtrEntries.shiftEnd, startDateObj)
+      )
+    )
+    .limit(1);
+
+  if (overlap) {
+    return { error: 'This employee already has a shift during that time.' };
+  }
+
   await db.insert(dtrEntries).values({
+    breakMinutes,
+    otStatus: needsApproval ? 'PENDING' : 'APPROVED',
     organizationId: org.id,
     employeeId: parsed.employeeId,
     siteId: parsed.siteId,
@@ -85,6 +121,7 @@ export async function createDtrEntry(formData: FormData) {
 }
 
 export async function toggleDtrStatus(id: string, current: 'DRAFT' | 'APPROVED') {
+  await requireRole(['ADMIN', 'ACCOUNTANT', 'TIMEKEEPER']);
   const org = await getOrCreateDefaultOrg();
   const next = current === 'APPROVED' ? 'DRAFT' : 'APPROVED';
 
@@ -98,12 +135,24 @@ export async function toggleDtrStatus(id: string, current: 'DRAFT' | 'APPROVED')
 }
 
 export async function deleteDtrEntry(id: string) {
+  await requireRole(['ADMIN', 'ACCOUNTANT', 'TIMEKEEPER']);
   const org = await getOrCreateDefaultOrg();
 
   await db
     .delete(dtrEntries)
     .where(and(eq(dtrEntries.id, id), eq(dtrEntries.organizationId, org.id)));
 
+  revalidatePath('/dtr');
+  revalidatePath('/payroll');
+}
+
+export async function decideOvertime(id: string, decision: 'APPROVED' | 'REJECTED') {
+  const user = await requireRole(['ADMIN', 'ACCOUNTANT']);
+  if (decision !== 'APPROVED' && decision !== 'REJECTED') throw new Error('Invalid decision.');
+  await db
+    .update(dtrEntries)
+    .set({ otStatus: decision })
+    .where(and(eq(dtrEntries.id, id), eq(dtrEntries.organizationId, user.organizationId)));
   revalidatePath('/dtr');
   revalidatePath('/payroll');
 }

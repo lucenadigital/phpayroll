@@ -5,6 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, employees, employeeDeductions, employeeAllowances } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
+import { requireRole } from '../auth/session';
 
 const employeeSchema = z.object({
   employeeCode: z.string().min(1, 'Employee ID code is required'),
@@ -44,6 +45,7 @@ async function assertEmployeeInOrg(employeeId: string, organizationId: string) {
 }
 
 export async function createEmployee(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
   const parsed = employeeSchema.parse({
     employeeCode: formData.get('employeeCode'),
@@ -55,6 +57,16 @@ export async function createEmployee(formData: FormData) {
     tin: formData.get('tin') || '',
   });
 
+  const [duplicate] = await db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.organizationId, org.id), eq(employees.employeeCode, parsed.employeeCode)))
+    .limit(1);
+
+  if (duplicate) {
+    return { error: `Employee ID ${parsed.employeeCode} is already used in your company.` };
+  }
+
   await db.insert(employees).values({
     organizationId: org.id,
     ...parsed,
@@ -64,6 +76,7 @@ export async function createEmployee(formData: FormData) {
 }
 
 export async function addEmployeeDeduction(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
   const type = (formData.get('deductionType') as 'ONE_TIME' | 'INSTALLMENT') || 'ONE_TIME';
   const amount = String(formData.get('amountPerCutoff') || '0');
@@ -91,6 +104,7 @@ export async function addEmployeeDeduction(formData: FormData) {
 }
 
 export async function removeEmployeeDeduction(deductionId: string) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
   const orgEmployeeIds = db
     .select({ id: employees.id })
@@ -107,6 +121,7 @@ export async function removeEmployeeDeduction(deductionId: string) {
 }
 
 export async function addEmployeeAllowance(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
   const parsed = allowanceSchema.parse({
     employeeId: formData.get('employeeId'),
@@ -129,6 +144,7 @@ export async function addEmployeeAllowance(formData: FormData) {
 }
 
 export async function removeEmployeeAllowance(allowanceId: string) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
   const org = await getOrCreateDefaultOrg();
   const orgEmployeeIds = db
     .select({ id: employees.id })

@@ -33,7 +33,15 @@ export function calculateShiftPay(
   const hourly = new Decimal(dtr.dailyRate).div(settings.regularHoursPerDay);
   const otBaseMult = new Decimal(settings.overtimeMultiplier);
   const ndMult = new Decimal(settings.nightDiffMultiplier);
-  const segments = splitShiftAtMidnight(dtr.shiftStart, dtr.shiftEnd);
+  // The unpaid break is taken at the middle of the shift
+  const breakMs = (dtr.breakMinutes ?? 0) * 60_000;
+  const breakStart = new Date((dtr.shiftStart.getTime() + dtr.shiftEnd.getTime() - breakMs) / 2);
+  const segments = breakMs
+    ? [
+        ...splitShiftAtMidnight(dtr.shiftStart, breakStart),
+        ...splitShiftAtMidnight(new Date(breakStart.getTime() + breakMs), dtr.shiftEnd),
+      ]
+    : splitShiftAtMidnight(dtr.shiftStart, dtr.shiftEnd);
 
   let remRegCap = new Decimal(settings.regularHoursPerDay);
   let totRegHrs = new Decimal(0), totOtHrs = new Decimal(0), totNdHrs = new Decimal(0);
@@ -43,7 +51,7 @@ export function calculateShiftPay(
     const segHrs = new Decimal(seg.hours);
     const segNdHrs = new Decimal(seg.nightDiffHours);
     const segRegHrs = Decimal.min(segHrs, remRegCap);
-    const segOtHrs = segHrs.minus(segRegHrs);
+    const segOtHrs = dtr.payOvertime === false ? new Decimal(0) : segHrs.minus(segRegHrs);
     remRegCap = remRegCap.minus(segRegHrs);
 
     const { regMult, effectiveOtMult } = getDayMultipliers(
@@ -57,14 +65,14 @@ export function calculateShiftPay(
 
     // Night diff stacks on the effective hourly rate of that segment
     const ndRegHrs = Decimal.min(segNdHrs, segRegHrs);
-    const ndOtHrs = Decimal.max(0, segNdHrs.minus(ndRegHrs));
+    const ndOtHrs = Decimal.min(Decimal.max(0, segNdHrs.minus(ndRegHrs)), segOtHrs);
     ndPay = ndPay
       .plus(hourly.mul(regMult).mul(ndRegHrs).mul(ndMult))
       .plus(hourly.mul(effectiveOtMult).mul(ndOtHrs).mul(ndMult));
 
     totRegHrs = totRegHrs.plus(segRegHrs);
     totOtHrs = totOtHrs.plus(segOtHrs);
-    totNdHrs = totNdHrs.plus(segNdHrs);
+    totNdHrs = totNdHrs.plus(ndRegHrs).plus(ndOtHrs);
   }
 
   const totalHours = totRegHrs.plus(totOtHrs);
@@ -129,7 +137,9 @@ export function generateCutoffPayslip(params: {
   const estMonthlyBasic = basicPay.mul(2);
 
   const stat = calculateStatutoryShares(estMonthlyGross, estMonthlyBasic, settings.deductionMode);
-  const customDed = new Decimal(params.customDeductionTotal);
+  // Never collect more than the pay can cover
+  const available = Decimal.max(0, grossPay.minus(stat.sssEe).minus(stat.philhealthEe).minus(stat.pagibigEe));
+  const customDed = Decimal.min(params.customDeductionTotal, available);
   const totalDed = new Decimal(stat.sssEe)
     .plus(stat.philhealthEe)
     .plus(stat.pagibigEe)

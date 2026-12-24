@@ -1,5 +1,6 @@
 'use client';
 
+import { showAlert, showToast } from '@/components/ui/Dialog';
 import { useRef, useState } from 'react';
 import {
   createEmployee,
@@ -21,8 +22,13 @@ export function AddEmployeeForm() {
     <form
       ref={ref}
       action={async (fd) => {
-        await createEmployee(fd);
+        const result = await createEmployee(fd);
+        if (result?.error) {
+          await showAlert(result.error);
+          return;
+        }
         ref.current?.reset();
+        showToast('Employee added');
       }}
       className="grid grid-cols-1 gap-3 sm:grid-cols-6"
     >

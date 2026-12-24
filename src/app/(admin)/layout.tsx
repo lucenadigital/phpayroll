@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { Shield, Building2, Users, Clock, Banknote, ReceiptText, Settings } from 'lucide-react';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole, AppRole } from '@/modules/payroll/auth/session';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LogoutButton } from '@/components/auth/LogoutButton';
@@ -23,7 +24,10 @@ async function GuardedAdminShell({ children }: { children: React.ReactNode }) {
     getOrCreateDefaultOrg(),
   ]);
 
-  const allowedNav = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
+  const clientBilling = hasClientBilling(org);
+  const allowedNav = NAV_ITEMS.filter((item) => item.roles.includes(user.role))
+    .filter((item) => clientBilling || item.href !== '/billing')
+    .map((item) => (!clientBilling && item.href === '/sites' ? { ...item, label: 'Branches & Rates' } : item));
 
   return (
     <div className="min-h-screen bg-surface text-ink">

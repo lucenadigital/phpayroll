@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import { asc, eq, and } from 'drizzle-orm';
 import { db, holidayCalendar, users, employees } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
+import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole } from '@/modules/payroll/auth/session';
 import { OrgSettingsForm, AddHolidayForm } from '@/components/settings/SettingsForms';
 import { HolidayListTabs } from '@/components/settings/HolidayListTabs';
@@ -68,7 +69,7 @@ async function SettingsContent() {
 
       <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
         <h2 className="mb-3 text-sm font-semibold">1. Organization & Shift Multipliers</h2>
-        <OrgSettingsForm org={org} />
+        <OrgSettingsForm showBilling={hasClientBilling(org)} org={org} />
       </section>
 
       <section className="space-y-3 rounded-xl border border-line bg-card p-4 shadow-xs">

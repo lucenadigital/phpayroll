@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, showAlert, showToast } from '@/components/ui/Dialog';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, CheckCircle2, Calendar } from 'lucide-react';
@@ -27,11 +28,15 @@ export function CutoffControls({ cutoffStart, cutoffEnd, employeeId, isLocked, l
   }
 
   async function handleFinalize() {
+    const ok = await askConfirm(`Finalize and lock ${start} to ${end}? This cannot be undone.`, 'Finalize');
+    if (!ok) return;
     setBusy(true);
     try {
-      await finalizePayrollRun({ cutoffStart: start, cutoffEnd: end, payDate });
+      const result = await finalizePayrollRun({ cutoffStart: start, cutoffEnd: end, payDate });
+      if (result?.error) await showAlert(result.error);
+      else showToast('Payroll locked');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Unable to lock payroll run.');
+      await showAlert(err instanceof Error ? err.message : 'Unable to lock payroll run.');
     } finally {
       setBusy(false);
     }

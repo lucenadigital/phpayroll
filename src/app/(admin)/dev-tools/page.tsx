@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/Dialog';
 import { useState } from 'react';
 import demoSeed from '@/data/demo-seed.json';
 import { buildDec1To23Seed } from '@/data/full-cutoff-generator';
@@ -11,6 +12,7 @@ export default function HiddenDevToolsPage() {
   const [busy, setBusy] = useState(false);
 
   async function handleImport(wipeFirst = false) {
+    if (wipeFirst && !(await askConfirm('Delete all data in this company and load test data?', 'Delete'))) return;
     setBusy(true);
     setStatus(wipeFirst ? 'Clearing old test data & importing Dec 1–23 shifts...' : 'Importing JSON into Neon...');
     try {
