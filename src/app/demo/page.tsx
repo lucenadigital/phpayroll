@@ -1,92 +1,42 @@
-// src/app/demo/page.tsx
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Shield, Store, Loader2 } from 'lucide-react';
-import { initGuestSandbox } from '@/modules/offline/sandbox';
-import type { BusinessType } from '@/components/auth/BusinessTypeRadio';
+import { eq } from 'drizzle-orm';
+import { db, organizations } from '@/modules/payroll/db';
+import { getCurrentUser } from '@/modules/payroll/auth/session';
+import { startTrial } from '@/modules/demo/trial-actions';
+import { TrialChoiceButton } from '@/components/demo/TrialChoiceButton';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
-export default function DemoEntryPage() {
-  const router = useRouter();
-  const [loadingType, setLoadingType] = useState<BusinessType | null>(null);
+const CHOICES = [['AGENCY', 'Security agency'], ['BUSINESS', 'Store or company']] as const;
 
-  async function handleQuickLaunch(type: BusinessType) {
-    setLoadingType(type);
-    try {
-      await initGuestSandbox(type);
-      document.cookie = 'phpayroll_sandbox=1; path=/; max-age=604800; SameSite=Lax';
-      router.push('/sandbox');
-      router.refresh();
-    } catch (err) {
-      console.error('Sandbox init failed:', err);
-      setLoadingType(null);
-    }
-  }
+export default async function DemoPage({ searchParams }: { searchParams: Promise<{ full?: string }> }) {
+  const { full } = await searchParams;
+  const user = await getCurrentUser();
+  const [org] = user ? await db.select().from(organizations).where(eq(organizations.id, user.organizationId)) : [];
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-900 text-white">
-            <Shield className="h-6 w-6" />
-          </div>
-          <h1 className="text-xl font-bold text-slate-900">Welcome to PHPayroll</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Choose your setup to try the live offline payroll sandbox — no sign-up required.
-          </p>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => handleQuickLaunch('AGENCY')}
-            disabled={loadingType !== null}
-            className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-5 text-center transition hover:border-blue-900 hover:bg-blue-50/40 disabled:opacity-60"
-          >
-            {loadingType === 'AGENCY' ? (
-              <Loader2 className="h-6 w-6 animate-spin text-blue-900" />
-            ) : (
-              <Shield className="h-6 w-6 text-blue-900" />
-            )}
-            <span className="text-sm font-semibold text-slate-900">
-              Security / Manpower Agency
-            </span>
-            <span className="text-xs text-slate-500">
-              12-hr shifts, client sites, rate cards &amp; SOA billing
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleQuickLaunch('BUSINESS')}
-            disabled={loadingType !== null}
-            className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-5 text-center transition hover:border-blue-900 hover:bg-blue-50/40 disabled:opacity-60"
-          >
-            {loadingType === 'BUSINESS' ? (
-              <Loader2 className="h-6 w-6 animate-spin text-blue-900" />
-            ) : (
-              <Store className="h-6 w-6 text-blue-900" />
-            )}
-            <span className="text-sm font-semibold text-slate-900">
-              Store or Company
-            </span>
-            <span className="text-xs text-slate-500">
-              In-house staff, 8-hr shifts, leaves &amp; DOLE payslips
-            </span>
-          </button>
-        </div>
-
-        <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-          Have an account?{' '}
-          <Link
-            href="/login"
-            className="font-semibold text-blue-900 underline hover:text-blue-700"
-          >
-            Login here
-          </Link>
-        </p>
+    <main className="flex min-h-screen items-center justify-center bg-surface p-4 text-ink">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-card p-6 text-center">
+        <div className="flex justify-end"><ThemeToggle /></div>
+        <h1 className="text-xl font-bold">Try PHPayroll</h1>
+        {full && <p className="text-sm">The demo is full right now. Please register instead.</p>}
+        {user && !org?.isTrial ? (
+          <Link href="/payroll" className="block underline">You are logged in. Go to your dashboard</Link>
+        ) : (
+          <>
+            <p className="text-base">Free to try, no email needed. Your trial is kept online for 7 days.</p>
+            {org && <Link href="/payroll" className="block rounded-xl bg-accent py-3 text-sm font-bold text-accent-ink">Continue my trial</Link>}
+            <h2 className="text-lg font-bold">{org ? 'Or start a new trial' : 'What kind of business do you run?'}</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {CHOICES.map(([type, label]) => (
+                <form key={type} action={startTrial}>
+                  <input type="hidden" name="type" value={type} />
+                  <TrialChoiceButton label={label} replaces={Boolean(org)} />
+                </form>
+              ))}
+            </div>
+            <Link href="/login" className="block text-xs text-ink-muted underline">Log in or register</Link>
+          </>
+        )}
       </div>
     </main>
   );

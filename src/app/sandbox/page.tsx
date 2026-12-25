@@ -71,6 +71,7 @@ export default function SandboxTestPage() {
   const shiftHours = isAgency ? 12 : 8;
 
   async function handleAddOfflineShift() {
+    if (meta?.mode === 'AUTHENTICATED') return setSyncMsg('Test tools are off on a paired device.');
     const emp = employees[0];
     const site = sites[0];
     if (!meta || !emp || !site) return;
@@ -109,6 +110,7 @@ export default function SandboxTestPage() {
   }
 
   async function handleSimulateTamper() {
+    if (meta?.mode === 'AUTHENTICATED') return setSyncMsg('Test tools are off on a paired device.');
     const target = [...outboxList].reverse().find((m) => m.status === 'PENDING');
     if (!target) {
       setSyncMsg('Log at least one offline shift first before simulating tamper.');
@@ -130,6 +132,7 @@ export default function SandboxTestPage() {
   }
 
   async function handleResetSandbox() {
+    if (meta?.mode === 'AUTHENTICATED') return;
     const currentType = meta?.businessType ?? 'AGENCY';
     await offlineDb.workspaceMeta.delete('active_workspace');
     await initGuestSandbox(currentType);

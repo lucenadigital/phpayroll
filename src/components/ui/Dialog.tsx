@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-type Popup = { message: string; confirmLabel?: string; resolve: (ok: boolean) => void };
+type Popup = { message: string; confirmLabel?: string; cancelLabel?: string; resolve: (ok: boolean) => void };
 
 let openPopup: ((p: Popup) => void) | null = null;
 let openToast: ((message: string) => void) | null = null;
@@ -11,8 +11,8 @@ export function showAlert(message: string): Promise<boolean> {
   return new Promise((resolve) => openPopup?.({ message, resolve }));
 }
 
-export function askConfirm(message: string, confirmLabel = 'Delete'): Promise<boolean> {
-  return new Promise((resolve) => openPopup?.({ message, confirmLabel, resolve }));
+export function askConfirm(message: string, confirmLabel = 'Delete', cancelLabel = 'Cancel'): Promise<boolean> {
+  return new Promise((resolve) => openPopup?.({ message, confirmLabel, cancelLabel, resolve }));
 }
 
 export function showToast(message: string) {
@@ -64,7 +64,7 @@ export function DialogHost() {
           <div className="mt-5 flex justify-end gap-2 text-xs font-medium">
             {popup.confirmLabel && (
               <button type="button" autoFocus onClick={() => close(false)} className="rounded-lg border border-line px-4 py-2">
-                Cancel
+                {popup.cancelLabel}
               </button>
             )}
             <button type="button" onClick={() => close(true)} className="rounded-lg bg-accent px-4 py-2 text-accent-ink">

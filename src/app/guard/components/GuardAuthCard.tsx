@@ -9,6 +9,7 @@ import {
   registerGuardBiometric,
   verifyGuardBiometric,
 } from '@/modules/offline/guard-punch';
+import { checkPin } from '@/modules/devices/pin';
 
 interface GuardAuthCardProps {
   employees: LocalEmployee[];
@@ -47,10 +48,10 @@ export function GuardAuthCard({
     if (res.ok) onUnlock();
   }
 
-  function handlePinUnlock(e: React.FormEvent) {
+  async function handlePinUnlock(e: React.FormEvent) {
     e.preventDefault();
     if (!guard) return;
-    if (pin === (guard.pin ?? '1234')) {
+    if (await checkPin(pin, guard)) {
       setPin('');
       setStatusMsg(null);
       onUnlock();
@@ -122,7 +123,7 @@ export function GuardAuthCard({
                 maxLength={4}
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                placeholder="4-digit PIN fallback (1234)"
+                placeholder="4-digit PIN"
                 className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-sm text-ink placeholder-ink-muted focus:border-accent focus:outline-none"
               />
             </div>

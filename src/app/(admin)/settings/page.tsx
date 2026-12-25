@@ -7,6 +7,7 @@ import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole } from '@/modules/payroll/auth/session';
 import { OrgSettingsForm, AddHolidayForm } from '@/components/settings/SettingsForms';
 import { HolidayListTabs } from '@/components/settings/HolidayListTabs';
+import { TrialDataCard } from '@/components/demo/TrialDataCard';
 import { UserManager } from '@/components/settings/UserManager';
 
 async function SettingsContent() {
@@ -77,6 +78,7 @@ async function SettingsContent() {
         <AddHolidayForm />
         <HolidayListTabs holidays={holidays} />
       </section>
+      <TrialDataCard orgId={admin.organizationId} />
     </main>
   );
 }

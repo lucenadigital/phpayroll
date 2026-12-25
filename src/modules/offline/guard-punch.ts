@@ -9,6 +9,7 @@ import {
   type LocalWorkspaceMeta,
 } from './db';
 import { appendSignedMutation } from './sandbox';
+import { evaluateLateness, type ShiftTemplate } from './shifts';
 
 const BIOMETRIC_CRED_PREFIX = 'phpayroll_guard_bio_';
 
@@ -117,36 +118,6 @@ export async function verifyGuardBiometric(employeeId: string): Promise<{ ok: bo
   }
 }
 
-export function evaluateGracePeriod(now: Date, scheduledStartHour: number, graceMins = 10) {
-  const scheduled = new Date(now);
-  scheduled.setHours(scheduledStartHour, 0, 0, 0);
-
-  // Handle early check-in before midnight for 18:00 shift or early morning
-  const diffMins = Math.round((now.getTime() - scheduled.getTime()) / 60000);
-
-  if (diffMins <= 0) {
-    return {
-      status: 'EARLY' as const,
-      minutesDiff: Math.abs(diffMins),
-      label: `Early by ${Math.abs(diffMins)} min(s)`,
-    };
-  }
-
-  if (diffMins <= graceMins) {
-    return {
-      status: 'GRACE' as const,
-      minutesDiff: graceMins - diffMins,
-      label: `Within 10-min Grace (${graceMins - diffMins} min left)`,
-    };
-  }
-
-  return {
-    status: 'LATE' as const,
-    minutesDiff: diffMins - graceMins,
-    label: `Late (+${diffMins} min past ${String(scheduledStartHour).padStart(2, '0')}:00)`,
-  };
-}
-
 export async function recordGuardDutyPunch(params: {
   action: 'TIME_IN' | 'TIME_OUT' | 'EXTEND_NO_RELIEVER';
   meta: LocalWorkspaceMeta;
@@ -154,9 +125,9 @@ export async function recordGuardDutyPunch(params: {
   site: LocalClientSite;
   openShift?: LocalDtrEntry;
   gps: GpsReading;
-  scheduledStartHour: number;
+  shift: ShiftTemplate;
 }): Promise<{ ok: boolean; message: string }> {
-  const { action, meta, employee, site, openShift, gps, scheduledStartHour } = params;
+  const { action, meta, employee, site, openShift, gps, shift } = params;
   const now = new Date();
   const iso = now.toISOString();
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -166,7 +137,8 @@ export async function recordGuardDutyPunch(params: {
       return { ok: false, message: 'You already have an active duty shift.' };
     }
 
-    const grace = evaluateGracePeriod(now, scheduledStartHour, 10);
+    const graceMins = meta.gracePeriodMins ?? 0;
+    const grace = evaluateLateness(now, shift, graceMins);
     const id = crypto.randomUUID();
     const entry: LocalDtrEntry = {
       id,
@@ -184,6 +156,10 @@ export async function recordGuardDutyPunch(params: {
       source: 'GUARD_PORTAL',
       gpsLat: gps.lat,
       gpsLng: gps.lng,
+      scheduledStart: grace.scheduled.toISOString(),
+      actualTimeIn: iso,
+      minutesLate: grace.minutesLate,
+      graceMinutes: graceMins,
     };
 
     await offlineDb.dtrEntries.add(entry);
@@ -192,11 +168,7 @@ export async function recordGuardDutyPunch(params: {
       entityType: 'GUARD_PUNCH',
       operation: 'CREATE',
       recordId: id,
-      payload: {
-        ...entry,
-        graceStatus: grace.status,
-        scheduledStartHour,
-      },
+      payload: { ...entry },
     });
 
     const gpsNote = gps.lat !== null ? `GPS (${gps.lat}, ${gps.lng})` : 'Offline (No GPS fix)';
@@ -241,9 +213,18 @@ export async function recordGuardDutyPunch(params: {
   }
 
   // TIME_OUT
-  const cappedHours = Math.min(24, Math.max(0.02, elapsedHours));
+  // Arriving up to 1 hour early is not paid time: paid duty starts at the scheduled hour
+  const scheduled = openShift.scheduledStart ? new Date(openShift.scheduledStart) : null;
+  const earlyMs = scheduled ? +scheduled - +new Date(openShift.shiftStart) : 0;
+  const paidStart = scheduled && earlyMs > 0 && earlyMs <= 3600000 && now > scheduled
+    ? scheduled.toISOString()
+    : openShift.shiftStart;
+  const paidHours = (+now - +new Date(paidStart)) / 3600000;
+  const cappedHours = Math.min(24, Math.max(0.02, paidHours));
+
   const updated: LocalDtrEntry = {
     ...openShift,
+    shiftStart: paidStart,
     shiftEnd: iso,
     breakMinutes: 0, // Security post duty is continuous unless relieved
     gpsLat: gps.lat ?? openShift.gpsLat ?? null,

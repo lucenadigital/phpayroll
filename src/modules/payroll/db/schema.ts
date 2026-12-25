@@ -3,6 +3,13 @@ import {
   integer, decimal, date, timestamp, jsonb, uniqueIndex, index
 } from 'drizzle-orm/pg-core';
 
+export interface SampleData {
+  companies: Record<string, string>;
+  sites: Record<string, string>;
+  employees: Record<string, string>;
+  dtrIds: string[];
+}
+
 // --- ENUMS ---
 export const planTierEnum = pgEnum('plan_tier', ['FREE', 'PRO']);
 export const userRoleEnum = pgEnum('user_role', ['ADMIN', 'ACCOUNTANT', 'TIMEKEEPER', 'EMPLOYEE']);
@@ -28,6 +35,10 @@ export const organizations = pgTable('organizations', {
   nightDiffMultiplier: decimal('night_diff_multiplier', { precision: 5, scale: 4 }).default('0.1000').notNull(),
   gracePeriodMins: integer('grace_period_mins').default(0).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  address: varchar('address', { length: 255 }), // printed on payslips and SOA
+  isTrial: boolean('is_trial').default(false).notNull(),
+  trialExpiresAt: timestamp('trial_expires_at', { withTimezone: true }),
+  sampleData: jsonb('sample_data').$type<SampleData>(), // what the trial was seeded with
   brandTheme: varchar('brand_theme', { length: 30 }).default('navy').notNull(),
   allowancesAreTaxable: boolean('allowances_are_taxable').default(false).notNull(),
   adminFeeRate: decimal('admin_fee_rate', { precision: 5, scale: 4 }).default('0.1500').notNull(), // 15% PADPAO / DO 150-16 default
@@ -93,6 +104,7 @@ export const employees = pgTable('employees', {
   isActive: boolean('is_active').default(true).notNull(),
   dateHired: date('date_hired'),
   employmentStatus: varchar('employment_status', { length: 20 }).default('ACTIVE').notNull(),
+  pinHash: text('pin_hash'), // kiosk and guard PIN
   separatedOn: date('separated_on'), // last working day
   restDays: varchar('rest_days', { length: 20 }).default('0').notNull(), // weekdays, 0 = Sunday
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -202,4 +214,17 @@ export const leaveEntries = pgTable('leave_entries', {
   paid: boolean('paid').default(true).notNull(),
   startDate: date('start_date').notNull(),
   endDate: date('end_date').notNull(),
+});
+
+export const devices = pgTable('devices', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }).notNull(),
+  siteId: uuid('site_id').references(() => clientSites.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar('name', { length: 100 }).notNull(),
+  codeHash: varchar('code_hash', { length: 64 }).notNull(),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }).notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }).unique(),
+  publicKey: jsonb('public_key'), // signature check, used when device sync is added
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

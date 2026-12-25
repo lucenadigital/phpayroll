@@ -4,14 +4,17 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Clock, LogIn, LogOut, MapPin, ShieldAlert } from 'lucide-react';
 import type { LocalClientSite, LocalDtrEntry } from '@/modules/offline/db';
-import { evaluateGracePeriod, type GpsReading } from '@/modules/offline/guard-punch';
+import type { GpsReading } from '@/modules/offline/guard-punch';
+import { evaluateLateness, GUARD_SHIFTS, type ShiftTemplate } from '@/modules/offline/shifts';
+import { ShiftSelect } from '@/components/shifts/ShiftSelect';
 
 interface ShiftDutyPanelProps {
   sites: LocalClientSite[];
   selectedSiteId: string;
   onSelectSite: (siteId: string) => void;
-  scheduledStartHour: number;
-  onChangeScheduleHour: (hour: number) => void;
+  shift: ShiftTemplate;
+  graceMins: number;
+  onChangeShift: (id: string) => void;
   openShift?: LocalDtrEntry;
   gps: GpsReading;
   onRefreshGps: () => void;
@@ -24,8 +27,9 @@ export function ShiftDutyPanel({
   sites,
   selectedSiteId,
   onSelectSite,
-  scheduledStartHour,
-  onChangeScheduleHour,
+  shift,
+  graceMins,
+  onChangeShift,
   openShift,
   gps,
   onRefreshGps,
@@ -41,7 +45,7 @@ export function ShiftDutyPanel({
   }, []);
 
   const site = sites.find((s) => s.id === selectedSiteId);
-  const grace = evaluateGracePeriod(now, scheduledStartHour, 10);
+  const grace = evaluateLateness(now, shift, graceMins);
 
   const elapsedHours = openShift
     ? (now.getTime() - new Date(openShift.shiftStart).getTime()) / 3600000
@@ -81,19 +85,12 @@ export function ShiftDutyPanel({
           </select>
         </div>
 
-        <div>
-          <label className="text-xs font-medium text-ink-muted">Scheduled Shift Start</label>
-          <select
-            value={scheduledStartHour}
-            disabled={Boolean(openShift)}
-            onChange={(e) => onChangeScheduleHour(Number(e.target.value))}
-            className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none disabled:opacity-60"
-          >
-            <option value={6}>06:00 AM (12-Hr Day Post)</option>
-            <option value={18}>06:00 PM (12-Hr Night Post)</option>
-            <option value={8}>08:00 AM (8-Hr Store/Office)</option>
-          </select>
-        </div>
+        <ShiftSelect
+          shifts={GUARD_SHIFTS}
+          value={shift.id}
+          disabled={Boolean(openShift)}
+          onChange={onChangeShift}
+        />
       </div>
 
       {/* Live Grace Period / Active Duty Status Box */}
@@ -123,14 +120,14 @@ export function ShiftDutyPanel({
           </div>
         ) : (
           <div className="mt-2 flex items-center gap-2">
-            {grace.status === 'LATE' ? (
+            {grace.late ? (
               <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             ) : (
               <Clock className="h-4 w-4 text-accent" />
             )}
             <span
               className={`text-sm font-semibold ${
-                grace.status === 'LATE'
+                grace.late
                   ? 'text-amber-700 dark:text-amber-300'
                   : 'text-emerald-700 dark:text-emerald-300'
               }`}

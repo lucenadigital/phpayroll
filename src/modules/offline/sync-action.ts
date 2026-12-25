@@ -3,19 +3,23 @@
 
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { revalidatePath } from 'next/cache';
+import { verifyBatch } from '@/modules/devices/signature';
+import { deviceRoster } from '@/modules/devices/roster';
+import { overtimeStatus } from './shifts';
 import { db } from '@/modules/payroll/db';
 import {
-  clientCompanies,
   clientSites,
   siteRateCards,
   employees,
   dtrEntries,
   leaveEntries,
+  organizations,
+  devices,
 } from '@/modules/payroll/db/schema';
 import { getCurrentUser } from '@/modules/payroll/auth/session';
-
-const SANDBOX_ORG_ID = '00000000-0000-4000-8000-000000000001';
 
 const outboxMutationSchema = z.object({
   id: z.string().uuid(),
@@ -33,43 +37,8 @@ const outboxMutationSchema = z.object({
 });
 
 const syncBatchSchema = z.object({
-  isSandboxPromotion: z.boolean().default(false),
-  sandboxCompanies: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        name: z.string().min(1),
-        address: z.string().nullable().optional(),
-        tin: z.string().nullable().optional(),
-      })
-    )
-    .default([]),
-  sandboxSites: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        companyId: z.string().uuid(),
-        siteName: z.string().min(1),
-        requiredStaffPerShift: z.number().int().default(1),
-        requiresReliever: z.boolean().default(true),
-        dailyRate: z.string(),
-        ecolaDaily: z.string().default('0.00'),
-        isMinimumWage: z.boolean().default(true),
-      })
-    )
-    .default([]),
-  sandboxEmployees: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        employeeCode: z.string().min(1),
-        firstName: z.string().min(1),
-        lastName: z.string().min(1),
-        restDays: z.string().default('0'),
-      })
-    )
-    .default([]),
-  mutations: z.array(outboxMutationSchema),
+  mutations: z.array(outboxMutationSchema).max(500),
+  signature: z.array(z.number().int().min(0).max(255)).max(128).optional(),
 });
 
 function serverSha256Hex(input: string): string {
@@ -83,18 +52,15 @@ function verifyServerHashChain(
   const validIds: string[] = [];
   const quarantinedIds: string[] = [];
 
-  let expectedPrevHash = sorted[0]?.prevHash ?? 'GENESIS';
-
   for (const item of sorted) {
     const sortedKeys = Object.keys(item.payload).sort();
     const canonicalJson = JSON.stringify(item.payload, sortedKeys);
     const recomputedPayloadHash = serverSha256Hex(canonicalJson);
     const recomputedChainHash = serverSha256Hex(
-      `${item.sequence}:${expectedPrevHash}:${recomputedPayloadHash}`
+      `${item.sequence}:${item.prevHash}:${recomputedPayloadHash}`
     );
 
     if (
-      item.prevHash !== expectedPrevHash ||
       item.payloadHash !== recomputedPayloadHash ||
       item.chainHash !== recomputedChainHash
     ) {
@@ -102,165 +68,142 @@ function verifyServerHashChain(
     } else {
       validIds.push(item.id);
     }
-
-    expectedPrevHash = item.chainHash;
   }
 
   return { validIds, quarantinedIds };
 }
 
 export async function syncOfflineBatchToNeon(rawInput: unknown) {
-  const user = await getCurrentUser();
-  if (!user?.organizationId) {
-    return {
-      ok: false as const,
-      error: 'Authentication required to sync offline records to Neon.',
-    };
-  }
-  const targetOrgId = user.organizationId;
-
   const parsed = syncBatchSchema.safeParse(rawInput);
-  if (!parsed.success) {
-    return {
-      ok: false as const,
-      error: 'Invalid offline sync payload.',
-      issues: parsed.error.flatten(),
-    };
-  }
+  if (!parsed.success) return { ok: false as const, error: 'Invalid offline sync payload.' };
+  const { mutations, signature } = parsed.data;
 
-  const {
-    isSandboxPromotion,
-    sandboxCompanies,
-    sandboxSites,
-    sandboxEmployees,
-    mutations,
-  } = parsed.data;
+  // A paired device proves itself with its cookie and signing key; otherwise an admin must be logged in
+  const token = (await cookies()).get('phpayroll_device')?.value;
+  const [device] = token && signature
+    ? await db.select().from(devices).where(and(
+        eq(devices.tokenHash, crypto.createHash('sha256').update(token).digest('hex')),
+        isNull(devices.revokedAt)))
+    : [];
+  if (device && !(await verifyBatch(device.publicKey as JsonWebKey, signature!, mutations))) {
+    return { ok: false as const, error: 'Device signature check failed. Pair this device again.' };
+  }
+  const user = device ? null : await getCurrentUser();
+  if (!device && (!user || !['ADMIN', 'TIMEKEEPER'].includes(user.role))) {
+    return { ok: false as const, error: 'This device is not paired or was switched off.' };
+  }
+  const orgId = device ? device.organizationId : user!.organizationId;
+
+  const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId)).limit(1);
+  if (!org) return { ok: false as const, error: 'Organization not found.' };
 
   const { validIds, quarantinedIds } = verifyServerHashChain(mutations);
-  const cleanMutations = mutations.filter((m) => validIds.includes(m.id));
+  const syncedIds: string[] = [];
 
-  // 1. If promoting a Guest Sandbox, seed its base companies, sites, rate cards, and employees first
-  if (isSandboxPromotion) {
-    for (const comp of sandboxCompanies) {
-      await db
-        .insert(clientCompanies)
-        .values({
-          id: comp.id,
-          organizationId: targetOrgId,
-          name: comp.name,
-          address: comp.address ?? null,
-          tin: comp.tin ?? null,
-          isActive: true,
-        })
-        .onConflictDoNothing();
-    }
+  const ownsEmployee = async (id: string) =>
+    (await db.select({ id: employees.id }).from(employees)
+      .where(and(eq(employees.id, id), eq(employees.organizationId, orgId))).limit(1)).length > 0;
+  const ownsSite = async (id: string) =>
+    (await db.select({ id: clientSites.id }).from(clientSites)
+      .where(and(eq(clientSites.id, id), eq(clientSites.organizationId, orgId))).limit(1)).length > 0;
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-    for (const site of sandboxSites) {
-      await db
-        .insert(clientSites)
-        .values({
-          id: site.id,
-          organizationId: targetOrgId,
-          companyId: site.companyId,
-          siteName: site.siteName,
-          requiredStaffPerShift: site.requiredStaffPerShift,
-          requiresReliever: site.requiresReliever,
-          isActive: true,
-        })
-        .onConflictDoNothing();
+  // Rates always come from the site's rate card, never from the device
+  const findRate = async (siteId: string, date: string) => {
+    const [current] = await db.select().from(siteRateCards)
+      .where(and(eq(siteRateCards.siteId, siteId), lte(siteRateCards.effectiveDate, date)))
+      .orderBy(desc(siteRateCards.effectiveDate)).limit(1);
+    if (current) return current;
+    const [earliest] = await db.select().from(siteRateCards)
+      .where(eq(siteRateCards.siteId, siteId)).orderBy(siteRateCards.effectiveDate).limit(1);
+    return earliest;
+  };
 
-      await db
-        .insert(siteRateCards)
-        .values({
-          siteId: site.id,
-          effectiveDate: todayStr,
-          dailyRate: site.dailyRate,
-          ecolaDaily: site.ecolaDaily,
-          isMinimumWage: site.isMinimumWage,
-        })
-        .onConflictDoNothing();
-    }
-
-    for (const emp of sandboxEmployees) {
-      await db
-        .insert(employees)
-        .values({
-          id: emp.id,
-          organizationId: targetOrgId,
-          employeeCode: emp.employeeCode,
-          firstName: emp.firstName,
-          lastName: emp.lastName,
-          restDays: emp.restDays,
-          isActive: true,
-          employmentStatus: 'ACTIVE',
-        })
-        .onConflictDoNothing();
-    }
-  }
-
-  // 2. Replay verified mutations in strict sequence order
-  for (const mut of cleanMutations) {
-    if (
-      mut.organizationId !== SANDBOX_ORG_ID &&
-      mut.organizationId !== targetOrgId
-    ) {
-      continue;
-    }
-
+  const apply = async (mut: (typeof mutations)[number]): Promise<boolean> => {
+    if (mut.organizationId !== orgId) return false;
     const p = mut.payload;
+    const isDtr = mut.entityType === 'DTR_ENTRY' || mut.entityType === 'GUARD_PUNCH';
+    const ownDraft = and(
+      eq(dtrEntries.id, mut.recordId),
+      eq(dtrEntries.organizationId, orgId),
+      eq(dtrEntries.status, 'DRAFT')
+    );
 
-    if (mut.entityType === 'DTR_ENTRY' || mut.entityType === 'GUARD_PUNCH') {
-      if (mut.operation === 'DELETE') {
-        await db.delete(dtrEntries).where(eq(dtrEntries.id, mut.recordId));
-      } else {
-        await db
-          .insert(dtrEntries)
-          .values({
-            id: mut.recordId,
-            organizationId: targetOrgId,
-            employeeId: String(p.employeeId),
-            siteId: String(p.siteId),
-            shiftStart: new Date(String(p.shiftStart)),
-            shiftEnd: new Date(String(p.shiftEnd)),
-            isRestDay: Boolean(p.isRestDay ?? false),
-            breakMinutes: Number(p.breakMinutes ?? 0),
-            otStatus:
-              (p.otStatus as 'APPROVED' | 'PENDING' | 'REJECTED') ?? 'PENDING',
-            appliedDailyRate: String(p.appliedDailyRate ?? '0.00'),
-            appliedEcolaDaily: String(p.appliedEcolaDaily ?? '0.00'),
-            status: (p.status as 'DRAFT' | 'APPROVED') ?? 'DRAFT',
-          })
-          .onConflictDoUpdate({
-            target: dtrEntries.id,
-            set: {
-              shiftEnd: new Date(String(p.shiftEnd)),
-              breakMinutes: Number(p.breakMinutes ?? 0),
-              status: (p.status as 'DRAFT' | 'APPROVED') ?? 'DRAFT',
-            },
-          });
-      }
+    if (device && mut.operation === 'DELETE') return false;
+    if (isDtr && mut.operation === 'DELETE') {
+      await db.delete(dtrEntries).where(ownDraft);
+      return true;
     }
+
+    const employeeId = z.string().uuid().safeParse(p.employeeId);
+    if (!employeeId.success || !(await ownsEmployee(employeeId.data))) return false;
 
     if (mut.entityType === 'LEAVE_ENTRY' && mut.operation !== 'DELETE') {
-      await db
-        .insert(leaveEntries)
-        .values({
-          id: mut.recordId,
-          organizationId: targetOrgId,
-          employeeId: String(p.employeeId),
-          leaveType: String(p.leaveType ?? 'SIL'),
-          paid: Boolean(p.paid ?? true),
-          startDate: String(p.startDate),
-          endDate: String(p.endDate),
-        })
-        .onConflictDoNothing();
+      await db.insert(leaveEntries).values({
+        id: mut.recordId,
+        organizationId: orgId,
+        employeeId: employeeId.data,
+        leaveType: String(p.leaveType ?? 'SIL'),
+        paid: Boolean(p.paid ?? true),
+        startDate: String(p.startDate),
+        endDate: String(p.endDate),
+      }).onConflictDoNothing();
+      return true;
     }
+    if (!isDtr) return false;
+
+    const siteId = z.string().uuid().safeParse(p.siteId);
+    if (!siteId.success || !(await ownsSite(siteId.data))) return false;
+    if (device && siteId.data !== device.siteId) return false;
+
+    const shiftStart = new Date(String(p.shiftStart));
+    const shiftEnd = new Date(String(p.shiftEnd));
+    const breakMinutes = Number(p.breakMinutes ?? 0);
+    const workedMinutes = (shiftEnd.getTime() - shiftStart.getTime()) / 60000 - breakMinutes;
+    // Equal start and end means the shift is still open
+    if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || !(workedMinutes <= 24 * 60) || shiftEnd < shiftStart) {
+      return false;
+    }
+
+    const manilaDate = new Date(shiftStart.getTime() + 8 * 3600000).toISOString().slice(0, 10);
+    const rate = await findRate(siteId.data, manilaDate);
+    if (!rate) return false;
+
+    const otStatus = overtimeStatus(workedMinutes, org.businessType, Number(org.regularHoursPerDay));
+
+    await db.insert(dtrEntries).values({
+      id: mut.recordId,
+      organizationId: orgId,
+      employeeId: employeeId.data,
+      siteId: siteId.data,
+      shiftStart,
+      shiftEnd,
+      isRestDay: Boolean(p.isRestDay ?? false),
+      breakMinutes,
+      otStatus,
+      appliedDailyRate: rate.dailyRate,
+      appliedEcolaDaily: rate.ecolaDaily,
+      status: 'DRAFT',
+    }).onConflictDoUpdate({
+      target: dtrEntries.id,
+      set: { shiftStart, shiftEnd, breakMinutes, otStatus },
+      // Never touch another organization's entry or one an admin already approved
+      setWhere: and(eq(dtrEntries.organizationId, orgId), eq(dtrEntries.status, 'DRAFT')),
+    });
+    return true;
+  };
+
+  const clean = mutations.filter((m) => validIds.includes(m.id)).sort((a, b) => a.sequence - b.sequence);
+  for (const mut of clean) {
+    if (await apply(mut)) syncedIds.push(mut.id);
+    else quarantinedIds.push(mut.id);
   }
 
-  return {
-    ok: true as const,
-    syncedIds: validIds,
-    quarantinedIds,
-  };
+  if (syncedIds.length > 0) {
+    revalidatePath('/dtr');
+    revalidatePath('/payroll');
+  }
+  const roster = device
+    ? { employees: await deviceRoster(orgId), gracePeriodMins: org.gracePeriodMins }
+    : null;
+  return { ok: true as const, syncedIds, quarantinedIds, roster };
 }

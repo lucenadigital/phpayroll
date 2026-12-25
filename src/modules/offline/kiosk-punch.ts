@@ -9,6 +9,7 @@ import {
   type LocalWorkspaceMeta,
 } from './db';
 import { appendSignedMutation } from './sandbox';
+import { checkPin } from '@/modules/devices/pin';
 
 export interface PunchResult {
   ok: boolean;
@@ -27,7 +28,7 @@ export async function recordKioskPunch(params: {
 }): Promise<PunchResult> {
   const { action, pin, meta, employee, site, openShift, selfieDataUrl } = params;
 
-  if (pin !== (employee.pin ?? '1234')) {
+  if (!(await checkPin(pin, employee))) {
     return { ok: false, message: 'Incorrect 4-digit PIN. Try again.' };
   }
 

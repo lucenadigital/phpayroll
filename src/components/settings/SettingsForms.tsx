@@ -6,6 +6,7 @@ import { updateOrgSettings, addHoliday, loadDefaultPhHolidays } from '@/modules/
 
 interface OrgProps {
   org: {
+    address?: string | null;
     name: string;
     brandTheme?: string;
     regularHoursPerDay: string;
@@ -29,6 +30,17 @@ export function OrgSettingsForm({ org, showBilling = true }: OrgProps & { showBi
           name="name"
           required
           defaultValue={org.name}
+          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs"
+        />
+      </div>
+
+      <div className="sm:col-span-3">
+        <label className="mb-1 block text-xs text-ink-muted">Business Address (Printed on Pay Slips and SOA)</label>
+        <input
+          name="address"
+          maxLength={255}
+          defaultValue={org.address ?? ''}
+          placeholder="Street, City, Province"
           className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs"
         />
       </div>

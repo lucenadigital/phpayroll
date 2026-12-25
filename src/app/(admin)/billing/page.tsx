@@ -244,7 +244,7 @@ async function BillingContent({ searchParams }: PageProps) {
             cutoffStart,
             cutoffEnd,
             agencyName: org.name,
-            agencyAddress: 'Philippines',
+            agencyAddress: org.address ?? '',
             clientName: selectedClient.name,
             clientAddress: selectedClient.address ?? undefined,
             clientTin: selectedClient.tin ?? undefined,

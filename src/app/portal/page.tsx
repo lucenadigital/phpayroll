@@ -37,7 +37,7 @@ async function PortalContent({ searchParams }: { searchParams: Promise<{ runId?:
     selected && employee
       ? {
           agencyName: org?.name ?? 'PHPayroll Organization',
-          agencyAddress: 'Philippines',
+          agencyAddress: org?.address ?? '',
           cutoffLabel: `${selected.run.cutoffStart} to ${selected.run.cutoffEnd}`,
           payDateLabel: selected.run.payDate,
           employeeCode: employee.employeeCode,

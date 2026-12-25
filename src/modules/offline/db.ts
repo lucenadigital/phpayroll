@@ -13,6 +13,9 @@ export interface LocalWorkspaceMeta {
   organizationName: string;
   planTier: 'FREE' | 'PRO';
   lastSyncedAt: string | null;
+  lockedSiteId?: string | null;
+  signingKey?: CryptoKey; // private key, cannot be exported
+  gracePeriodMins?: number; // copied from organization settings at pairing
 }
 
 export interface LocalEmployee {
@@ -21,7 +24,8 @@ export interface LocalEmployee {
   employeeCode: string;
   firstName: string;
   lastName: string;
-  pin?: string | null; // 4-digit kiosk/fallback PIN
+  pin?: string | null; // demo samples only
+  pinHash?: string | null;
   faceDescriptor?: number[] | null; // Reserved for future PRO face recognition
   sssNo?: string | null;
   philhealthNo?: string | null;
@@ -73,6 +77,10 @@ export interface LocalDtrEntry {
   gpsLng?: number | null;
   selfieDataUrl?: string | null;
   isQuarantined?: boolean;
+  scheduledStart?: string | null;
+  actualTimeIn?: string | null;
+  minutesLate?: number;
+  graceMinutes?: number;
 }
 
 export interface LocalLeaveEntry {

@@ -125,7 +125,7 @@ export async function registerNewCompanyAction(formData: FormData) {
       defaultShiftHours: parsed.businessType === 'AGENCY' ? '12.00' : '8.00',
       overtimeMultiplier: '1.2500',
       nightDiffMultiplier: '0.1000',
-      gracePeriodMins: 0,
+      gracePeriodMins: parsed.businessType === 'BUSINESS' ? 10 : 0,
       brandTheme: 'navy',
     })
     .returning();

@@ -169,7 +169,7 @@ export default async function PayrollPage({ searchParams }: PageProps) {
       return {
         employeeId: emp.id,
         agencyName: org.name,
-        agencyAddress: 'Lucena City, Quezon Province',
+        agencyAddress: org.address ?? '',
         cutoffLabel: `${start} to ${end}`,
         payDateLabel: new Date().toISOString().slice(0, 10),
         employeeCode: emp.employeeCode,
@@ -192,7 +192,7 @@ export default async function PayrollPage({ searchParams }: PageProps) {
       shifts: slip.siteBreakdownJson as ShiftPayResult[],
       allowances: slip.allowanceBreakdownJson as AllowanceResult[],
       agencyName: org.name,
-      agencyAddress: 'Philippines',
+      agencyAddress: org.address ?? '',
       cutoffLabel: `${lockedRun.cutoffStart} to ${lockedRun.cutoffEnd}`,
       payDateLabel: lockedRun.payDate,
       employeeCode: emp.employeeCode,

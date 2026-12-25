@@ -1,11 +1,13 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { Shield, Building2, Users, Clock, Banknote, ReceiptText, Settings, CalendarDays } from 'lucide-react';
+import { Shield, Building2, Users, Clock, Banknote, ReceiptText, Settings, CalendarDays, Smartphone } from 'lucide-react';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
 import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole, AppRole } from '@/modules/payroll/auth/session';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { NavLink } from '@/components/ui/NavLink';
+import { TrialBanner } from '@/components/demo/TrialBanner';
 import { LogoutButton } from '@/components/auth/LogoutButton';
 
 const NAV_ITEMS: { href: string; label: string; icon: typeof Building2; roles: AppRole[] }[] = [
@@ -15,6 +17,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Building2; roles: A
   { href: '/leave', label: 'Leave', icon: CalendarDays, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/payroll', label: 'Payroll', icon: Banknote, roles: ['ADMIN', 'ACCOUNTANT'] },
   { href: '/billing', label: 'Billing (SOA)', icon: ReceiptText, roles: ['ADMIN', 'ACCOUNTANT'] },
+  { href: '/devices', label: 'Devices', icon: Smartphone, roles: ['ADMIN'] },
   { href: '/settings', label: 'Settings', icon: Settings, roles: ['ADMIN'] },
 ];
 
@@ -32,6 +35,7 @@ async function GuardedAdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-surface text-ink">
+      {org.isTrial && org.trialExpiresAt && <TrialBanner expiresAt={org.trialExpiresAt} />}
       <header className="sticky top-0 z-40 border-b border-line bg-card/90 backdrop-blur-xs">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href={user.role === 'TIMEKEEPER' ? '/dtr' : '/payroll'} className="flex items-center gap-2 font-bold tracking-tight">
@@ -43,14 +47,10 @@ async function GuardedAdminShell({ children }: { children: React.ReactNode }) {
 
           <nav className="flex items-center gap-1 overflow-x-auto">
             {allowedNav.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:bg-surface hover:text-ink"
-              >
+              <NavLink key={href} href={href}>
                 <Icon className="h-3.5 w-3.5" />
                 {label}
-              </Link>
+              </NavLink>
             ))}
           </nav>
 
@@ -59,7 +59,7 @@ async function GuardedAdminShell({ children }: { children: React.ReactNode }) {
               {user.fullName} · <strong className="text-ink">{user.role}</strong>
             </span>
             <ThemeToggle brandAccent={org.brandTheme} />
-            <LogoutButton />
+            {!org.isTrial && <LogoutButton />}
           </div>
         </div>
       </header>

@@ -10,6 +10,7 @@ import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
 
 const orgSettingsSchema = z.object({
   name: z.string().min(2),
+  address: z.string().trim().max(255),
   brandTheme: z.string().default('navy'),
   regularHoursPerDay: z.string().regex(/^\d+(\.\d{1,2})?$/),
   defaultShiftHours: z.string().regex(/^\d+(\.\d{1,2})?$/),
@@ -36,6 +37,7 @@ export async function updateOrgSettings(formData: FormData) {
   const rawGracePeriod = String(formData.get('gracePeriodMins') ?? '0').trim();
   const parsed = orgSettingsSchema.parse({
     name: formData.get('name'),
+    address: formData.get('address') ?? '',
     brandTheme: formData.get('brandTheme') || 'navy',
     regularHoursPerDay: formData.get('regularHoursPerDay'),
     defaultShiftHours: formData.get('defaultShiftHours'),

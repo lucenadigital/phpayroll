@@ -2,7 +2,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { PortalBar } from '@/components/devices/PortalBar';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Clock, ShieldCheck, Wifi, WifiOff } from 'lucide-react';
 
 export interface RecentPunch {
@@ -12,7 +13,7 @@ export interface RecentPunch {
   time: string;
 }
 
-export function KioskHeader({ orgName }: { orgName?: string }) {
+export function KioskHeader({ orgName, onSynced }: { orgName?: string; onSynced: () => void }) {
   const [isOnline, setIsOnline] = useState(true);
 
   useEffect(() => {
@@ -49,12 +50,8 @@ export function KioskHeader({ orgName }: { orgName?: string }) {
           {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
           {isOnline ? 'Online' : 'Offline Mode'}
         </span>
-        <Link
-          href="/sandbox"
-          className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent"
-        >
-          Outbox &amp; Sync
-        </Link>
+        <ThemeToggle />
+        <PortalBar onSynced={onSynced} />
       </div>
     </header>
   );
@@ -95,7 +92,7 @@ export function KioskClockAndLog({ punches }: { punches: RecentPunch[] }) {
         </p>
         {punches.length === 0 ? (
           <p className="text-xs text-ink-muted">
-            No punches yet. (Demo PINs: 1234 Juan, 5678 Maria)
+            No punches yet.
           </p>
         ) : (
           <ul className="space-y-1.5 text-xs">

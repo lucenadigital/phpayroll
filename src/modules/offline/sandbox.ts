@@ -49,6 +49,8 @@ export async function initGuestSandbox(
   businessType: 'AGENCY' | 'BUSINESS' = 'AGENCY'
 ): Promise<void> {
   const existing = await offlineDb.workspaceMeta.get('active_workspace');
+  // Never wipe a device that belongs to a real account
+  if (existing?.mode === 'AUTHENTICATED') return;
   if (
     existing &&
     existing.mode === 'SANDBOX' &&
@@ -168,26 +170,22 @@ export async function initGuestSandbox(
  * when a Sandbox user signs up or an offline device reconnects.
  */
 export async function prepareOutboxSyncBatch() {
-  const pending = await offlineDb.outbox
-    .where('status')
-    .equals('PENDING')
-    .sortBy('sequence');
+  // Verify from GENESIS: synced blocks are the anchor for pending ones
+  const all = await offlineDb.outbox.orderBy('sequence').toArray();
+  const pending = all.filter((m) => m.status === 'PENDING');
+  const broken = new Set((await verifyLocalChain(all)).brokenIds);
+  const brokenIds = pending.filter((m) => broken.has(m.id)).map((m) => m.id);
 
-  const verification = await verifyLocalChain(pending);
-
-  if (!verification.valid) {
-    await offlineDb.outbox
-      .where('id')
-      .anyOf(verification.brokenIds)
-      .modify({ status: 'QUARANTINED' });
+  if (brokenIds.length > 0) {
+    await offlineDb.outbox.where('id').anyOf(brokenIds).modify({ status: 'QUARANTINED' });
   }
 
   const cleanMutations = pending.filter(
-    (m) => !verification.brokenIds.includes(m.id)
+    (m) => !broken.has(m.id)
   );
 
   return {
     cleanMutations,
-    quarantinedIds: verification.brokenIds,
+    quarantinedIds: brokenIds,
   };
 }
