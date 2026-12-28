@@ -8,7 +8,9 @@ export async function TrialDataCard({ orgId }: { orgId: string }) {
   const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId));
   if (!org?.isTrial || !org.sampleData) return null;
   const { employeeIds, siteIds } = await removableSamples(org.id, org.sampleData);
-  if (employeeIds.length + siteIds.length === 0) return null;
+  if (employeeIds.length + siteIds.length === 0) {
+    return <p className="rounded-xl border border-line bg-card p-5 text-sm text-ink-muted">No sample data left to remove.</p>;
+  }
   const summary = `${employeeIds.length} sample employee(s) and ${siteIds.length} sample branch(es)`;
 
   return (

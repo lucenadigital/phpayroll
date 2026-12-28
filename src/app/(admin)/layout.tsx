@@ -7,6 +7,7 @@ import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole, AppRole } from '@/modules/payroll/auth/session';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { NavLink } from '@/components/ui/NavLink';
+import { VerifyBanner } from '@/components/auth/EmailForms';
 import { TrialBanner } from '@/components/demo/TrialBanner';
 import { LogoutButton } from '@/components/auth/LogoutButton';
 
@@ -36,6 +37,7 @@ async function GuardedAdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-surface text-ink">
       {org.isTrial && org.trialExpiresAt && <TrialBanner expiresAt={org.trialExpiresAt} />}
+      {!org.isTrial && !user.emailVerifiedAt && <VerifyBanner email={user.email} />}
       <header className="sticky top-0 z-40 border-b border-line bg-card/90 backdrop-blur-xs">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href={user.role === 'TIMEKEEPER' ? '/dtr' : '/payroll'} className="flex items-center gap-2 font-bold tracking-tight">

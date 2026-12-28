@@ -7,6 +7,8 @@ import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole } from '@/modules/payroll/auth/session';
 import { OrgSettingsForm, AddHolidayForm } from '@/components/settings/SettingsForms';
 import { HolidayListTabs } from '@/components/settings/HolidayListTabs';
+import { Building2, CalendarDays, Database, Users } from 'lucide-react';
+import { SideTabs } from '@/components/ui/SideTabs';
 import { TrialDataCard } from '@/components/demo/TrialDataCard';
 import { UserManager } from '@/components/settings/UserManager';
 
@@ -58,7 +60,7 @@ async function SettingsContent() {
     }));
 
   return (
-    <main className="space-y-6">
+    <main className="w-full space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Global Payroll & Holiday Settings</h1>
         <p className="text-sm text-ink-muted">
@@ -66,19 +68,47 @@ async function SettingsContent() {
         </p>
       </header>
 
-      <UserManager users={userItems} unlinkedEmployees={unlinkedEmployees} />
-
-      <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
-        <h2 className="mb-3 text-sm font-semibold">1. Organization & Shift Multipliers</h2>
-        <OrgSettingsForm showBilling={hasClientBilling(org)} org={org} />
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-line bg-card p-4 shadow-xs">
-        <h2 className="text-sm font-semibold">2. Holiday Calendar ({holidays.length})</h2>
-        <AddHolidayForm />
-        <HolidayListTabs holidays={holidays} />
-      </section>
-      <TrialDataCard orgId={admin.organizationId} />
+      <SideTabs
+        tabs={[
+          {
+            id: 'organization',
+            label: 'Organization',
+            icon: <Building2 className="h-4 w-4" />,
+            content: (
+              <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
+                <h2 className="mb-3 text-sm font-semibold">Organization & Shift Multipliers</h2>
+                <OrgSettingsForm showBilling={hasClientBilling(org)} org={org} />
+              </section>
+            ),
+          },
+          {
+            id: 'holidays',
+            label: 'Holidays',
+            icon: <CalendarDays className="h-4 w-4" />,
+            content: (
+              <section className="space-y-3 rounded-xl border border-line bg-card p-4 shadow-xs">
+                <h2 className="text-sm font-semibold">Holiday Calendar ({holidays.length})</h2>
+                <AddHolidayForm />
+                <HolidayListTabs holidays={holidays} />
+              </section>
+            ),
+          },
+          {
+            id: 'accounts',
+            label: 'Staff accounts',
+            icon: <Users className="h-4 w-4" />,
+            content: <UserManager users={userItems} unlinkedEmployees={unlinkedEmployees} />,
+          },
+          ...(org.isTrial
+            ? [{
+                id: 'sample-data',
+                label: 'Sample data',
+                icon: <Database className="h-4 w-4" />,
+                content: <TrialDataCard orgId={admin.organizationId} />,
+              }]
+            : []),
+        ]}
+      />
     </main>
   );
 }

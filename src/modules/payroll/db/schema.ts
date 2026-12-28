@@ -36,6 +36,7 @@ export const organizations = pgTable('organizations', {
   gracePeriodMins: integer('grace_period_mins').default(0).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   address: varchar('address', { length: 255 }), // printed on payslips and SOA
+  trialVisitor: varchar('trial_visitor', { length: 64 }), // hashed, for the trial limit
   isTrial: boolean('is_trial').default(false).notNull(),
   trialExpiresAt: timestamp('trial_expires_at', { withTimezone: true }),
   sampleData: jsonb('sample_data').$type<SampleData>(), // what the trial was seeded with
@@ -191,6 +192,7 @@ export const users = pgTable('users', {
   email: varchar('email', { length: 255 }).unique().notNull(),
   fullName: varchar('full_name', { length: 150 }).notNull(),
   passwordHash: text('password_hash').notNull(),
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   failedAttempts: integer('failed_attempts').default(0).notNull(),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   role: userRoleEnum('role').default('EMPLOYEE').notNull(),
@@ -226,5 +228,15 @@ export const devices = pgTable('devices', {
   tokenHash: varchar('token_hash', { length: 64 }).unique(),
   publicKey: jsonb('public_key'), // signature check, used when device sync is added
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Single-use links for email verification and password reset (only the hash is stored)
+export const authTokens = pgTable('auth_tokens', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  purpose: varchar('purpose', { length: 10 }).$type<'VERIFY' | 'RESET'>().notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }).unique().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

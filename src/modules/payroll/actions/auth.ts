@@ -8,6 +8,8 @@ import { db, users, employees, organizations, holidayCalendar } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
 import { createSession, destroySession, hashPassword, verifyPassword, requireRole, AppRole } from '../auth/session';
 import { passwordProblem } from '../auth/password';
+import { BOT_MESSAGE, isHuman } from '@/modules/security/bot-check';
+import { sendLink } from '@/modules/auth-email/links';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
 
 const loginSchema = z.object({
@@ -94,6 +96,7 @@ export async function setupFirstAdminAction(formData: FormData) {
 }
 
 export async function registerNewCompanyAction(formData: FormData) {
+  if (!(await isHuman(formData))) return { error: BOT_MESSAGE };
   const weak = passwordProblem(String(formData.get('password') || ''));
   if (weak) return { error: weak };
   const parsed = registerCompanySchema.parse({
@@ -158,6 +161,7 @@ export async function registerNewCompanyAction(formData: FormData) {
     .returning();
 
   await createSession(createdUser.id);
+  await sendLink(createdUser, 'VERIFY');
   redirect('/payroll');
 }
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useActionState } from 'react';
+import { Turnstile } from '@/components/security/Turnstile';
 import { registerTrial } from '@/modules/demo/register-action';
 
 const CHOICES = [
@@ -34,6 +35,7 @@ export function RegisterTrialForm() {
       </fieldset>
       {data === 'empty' && <input name="confirm" required pattern="DELETE" placeholder="Type DELETE to confirm" className={field} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{error}</p>}
+      <Turnstile busy={pending} />
       <button disabled={pending} className="w-full rounded-xl bg-accent py-3 text-sm font-bold text-accent-ink disabled:opacity-60">
         {pending ? 'Creating your account...' : 'Create my account'}
       </button>

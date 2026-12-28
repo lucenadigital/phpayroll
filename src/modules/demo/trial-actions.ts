@@ -8,10 +8,13 @@ import { db, organizations, users, holidayCalendar, clientCompanies, clientSites
 import { createSession, getCurrentUser, requireRole } from '@/modules/payroll/auth/session';
 import seed from '@/data/demo-seed.json';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
+import { isHuman, visitorHash } from '@/modules/security/bot-check';
 import { readWorkspace, removeSamples } from './sample-plan';
 
 const TRIAL_MS = 7 * 86400_000;
 const MAX_TRIALS = 200;
+// Kept generous: many phones on one mobile network can share an address
+const MAX_PER_VISITOR = 5;
 
 // Order matters: some links block deletion until their children are gone
 async function deleteWorkspace(orgId: string) {
@@ -23,18 +26,22 @@ async function deleteWorkspace(orgId: string) {
 
 export async function startTrial(formData: FormData) {
   const type = formData.get('type') === 'BUSINESS' ? 'BUSINESS' as const : 'AGENCY' as const;
+  // Check everything before deleting anything
+  if (!(await isHuman(formData))) redirect('/demo?error=bot');
   const current = await getCurrentUser();
-  if (current) {
-    const [org] = await db.select().from(organizations).where(eq(organizations.id, current.organizationId));
-    if (!org?.isTrial) redirect('/payroll'); // never replace a real login
-    await deleteWorkspace(org.id);
-  }
+  const [mine] = current ? await db.select().from(organizations).where(eq(organizations.id, current.organizationId)) : [];
+  if (current && !mine?.isTrial) redirect('/payroll'); // never replace a real login
 
   const expired = await db.select({ id: organizations.id }).from(organizations)
     .where(and(eq(organizations.isTrial, true), lt(organizations.trialExpiresAt, new Date()))).limit(20);
   for (const o of expired) await deleteWorkspace(o.id);
   const [{ total }] = await db.select({ total: count() }).from(organizations).where(eq(organizations.isTrial, true));
-  if (total >= MAX_TRIALS) redirect('/demo?full=1');
+  if (!mine && total >= MAX_TRIALS) redirect('/demo?error=full');
+  const trialVisitor = await visitorHash();
+  const [{ used }] = await db.select({ used: count() }).from(organizations)
+    .where(and(eq(organizations.isTrial, true), eq(organizations.trialVisitor, trialVisitor)));
+  if (!mine && used >= MAX_PER_VISITOR) redirect('/demo?error=limit');
+  if (mine) await deleteWorkspace(mine.id);
 
   const store = type === 'BUSINESS';
   const [org] = await db.insert(organizations).values({
@@ -43,6 +50,7 @@ export async function startTrial(formData: FormData) {
     defaultShiftHours: store ? '8.00' : '12.00',
     gracePeriodMins: store ? 10 : 0,
     isTrial: true,
+    trialVisitor,
     trialExpiresAt: new Date(Date.now() + TRIAL_MS),
   }).returning();
   const organizationId = org.id;

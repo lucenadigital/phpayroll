@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { SetupScreen } from '@/components/ui/SetupScreen';
 import { pairThisDevice } from '@/modules/devices/pair-local';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export default function PairPage() {
   const router = useRouter();
@@ -26,20 +26,19 @@ export default function PairPage() {
 
   const button = 'rounded-xl bg-accent py-3 text-sm font-bold text-accent-ink hover:bg-accent-hover disabled:opacity-40';
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface p-4 text-ink">
-      <div className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-card p-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold">Pair this device</h1>
-          <ThemeToggle />
-        </div>
-        <p className="text-xs text-ink-muted">Enter the code from your admin. Sample data on this device will be replaced.</p>
+    <SetupScreen title="Pair this device">
+        <ol className="list-decimal space-y-1 pl-5 text-left text-sm">
+          <li>Your admin opens <strong>Devices</strong> in the dashboard.</li>
+          <li>They press <strong>Get code</strong>.</li>
+          <li>Type the code here within 10 minutes.</li>
+        </ol>
+        <p className="text-xs text-ink-muted">Sample data on this device will be replaced.</p>
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={10} placeholder="10-character code"
           className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-center font-mono tracking-widest" />
         {error && <p className="text-xs text-red-600 dark:text-red-300">{error}</p>}
         <button type="button" disabled={busy || code.length !== 10} onClick={pair} className={`w-full ${button}`}>
           {busy ? 'Pairing...' : 'Pair'}
         </button>
-      </div>
-    </main>
+    </SetupScreen>
   );
 }
