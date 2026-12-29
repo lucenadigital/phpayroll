@@ -16,7 +16,7 @@ export function LogoutButton() {
       title="Sign out"
     >
       {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-      <span className="hidden sm:inline">Sign Out</span>
+      <span>Sign Out</span>
     </button>
   );
 }
