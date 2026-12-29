@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Building2, Eye, EyeOff, Lock, Mail, User, AlertCircle, Loader2 } from 'lucide-react';
 import { loginAction, setupFirstAdminAction, registerNewCompanyAction } from '@/modules/payroll/actions/auth';
+import { SuggestPassword } from '@/components/auth/SuggestPassword';
 import { Turnstile } from '@/components/security/Turnstile';
 import { BusinessTypeRadio } from '@/components/auth/BusinessTypeRadio';
 
@@ -175,6 +176,8 @@ export function LoginForm({ isFirstSetup }: { isFirstSetup: boolean }) {
             </button>
           </div>
         </div>
+
+        {showNameField && <SuggestPassword />}
 
         {isRegistering && <Turnstile busy={isPending} />}
 

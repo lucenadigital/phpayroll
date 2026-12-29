@@ -10,6 +10,7 @@ import { sendLink } from '@/modules/auth-email/links';
 import { notifyNewRegistration } from '@/modules/notify/new-registration';
 import { BOT_MESSAGE, isHuman } from '@/modules/security/bot-check';
 import { emptyWorkspace, removeSamples } from './sample-plan';
+import { revalidatePath } from 'next/cache';
 
 const schema = z.object({
   companyName: z.string().trim().min(2).max(255),
@@ -48,5 +49,6 @@ export async function registerTrial(_prev: string, formData: FormData): Promise<
 
   if (data === 'empty') await emptyWorkspace(org.id);
   else if (data === 'mine' && org.sampleData) await removeSamples(org.id, org.sampleData);
+  revalidatePath('/', 'layout');
   redirect('/payroll');
 }

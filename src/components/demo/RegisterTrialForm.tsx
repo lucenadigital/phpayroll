@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useActionState } from 'react';
+import { SuggestPassword } from '@/components/auth/SuggestPassword';
 import { Turnstile } from '@/components/security/Turnstile';
 import { registerTrial } from '@/modules/demo/register-action';
 
@@ -24,6 +25,7 @@ export function RegisterTrialForm() {
           <input key={name} name={name} type={type} placeholder={label} aria-label={label} required className={field}
             value={fields[name]} onChange={(e) => setFields({ ...fields, [name]: e.target.value })} />
         ))}
+      <SuggestPassword />
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">What should we do with your trial data?</legend>
         {CHOICES.map(([value, label, hint]) => (
