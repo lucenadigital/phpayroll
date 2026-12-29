@@ -65,7 +65,7 @@ export default async function SitesPage() {
                   ) : (
                     <form action={deleteClientCompany}>
                       <input type="hidden" name="companyId" value={c.id} />
-                      <ConfirmButton message={`Delete ${c.name}?`} confirmLabel="Delete" className="text-xs font-semibold text-red-600">
+                      <ConfirmButton message={`Delete ${c.name}?`} confirmLabel="Delete" className="text-[10px] font-light text-red-600">
                         Delete
                       </ConfirmButton>
                     </form>
@@ -125,7 +125,7 @@ export default async function SitesPage() {
                 {!usedSites.has(site.id) && (
                   <form action={deleteClientSite}>
                     <input type="hidden" name="siteId" value={site.id} />
-                    <ConfirmButton message={`Delete ${site.siteName}?`} confirmLabel="Delete" className="text-xs font-semibold text-red-600">
+                    <ConfirmButton message={`Delete ${site.siteName}?`} confirmLabel="Delete" className="text-[10px] font-light text-red-600">
                       Delete {isAgency ? 'post' : 'branch'}
                     </ConfirmButton>
                   </form>

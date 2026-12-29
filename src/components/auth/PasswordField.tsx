@@ -69,7 +69,7 @@ export function PasswordField({ canGenerate, icon, className = '', ...props }: P
       </div>
       {canGenerate && (
         <div className="mt-1 text-xs">
-          <button type="button" onClick={fill} className="font-semibold text-accent underline">Generate strong password</button>
+          <button type="button" onClick={fill} className="font-normal text-orange-700 underline hover:text-orange-800">Generate strong password</button>
           {note && <p role="status" className="mt-1 text-ink-muted">{note}</p>}
         </div>
       )}

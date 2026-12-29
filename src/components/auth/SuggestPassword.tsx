@@ -33,7 +33,7 @@ export function SuggestPassword() {
 
   return (
     <div className="text-left text-xs">
-      <button type="button" onClick={(e) => fill(e.currentTarget)} className="font-semibold text-accent underline">
+      <button type="button" onClick={(e) => fill(e.currentTarget)} className="font-normal text-orange-700 underline hover:text-orange-800">
         Generate strong password
       </button>
       {password && (
