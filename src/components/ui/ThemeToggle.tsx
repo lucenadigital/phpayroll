@@ -25,12 +25,12 @@ export function ThemeToggle({ brandAccent = 'navy' }: { brandAccent?: string }) 
   }
 
   return (
-    <Tooltip label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}>
+    <Tooltip align="end" label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}>
       <button
         type="button"
         onClick={toggleTheme}
         aria-label="Toggle Theme"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-card text-ink transition hover:opacity-80"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-card text-ink transition hover:opacity-80"
       >
         {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
       </button>

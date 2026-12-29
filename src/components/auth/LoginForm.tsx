@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { Building2, Eye, EyeOff, Lock, Mail, User, AlertCircle, Loader2 } from 'lucide-react';
+import { Building2, Lock, Mail, User, AlertCircle, Loader2 } from 'lucide-react';
 import { loginAction, setupFirstAdminAction, registerNewCompanyAction } from '@/modules/payroll/actions/auth';
-import { SuggestPassword } from '@/components/auth/SuggestPassword';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { Turnstile } from '@/components/security/Turnstile';
 import { BusinessTypeRadio } from '@/components/auth/BusinessTypeRadio';
 
@@ -12,7 +12,6 @@ export function LoginForm({ isFirstSetup }: { isFirstSetup: boolean }) {
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
 
   const isRegistering = !isFirstSetup && mode === 'register';
   const showNameField = isFirstSetup || isRegistering;
@@ -154,30 +153,19 @@ export function LoginForm({ isFirstSetup }: { isFirstSetup: boolean }) {
           <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
             Password
           </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-ink-muted" />
-            <input
-              id="password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              required
-              minLength={showNameField ? 10 : 6}
-              autoComplete={showNameField ? 'new-password' : 'current-password'}
-              placeholder={showNameField ? 'At least 10 characters' : 'Your password'}
-              className="w-full rounded-xl border border-line bg-card py-3 pl-9 pr-9 text-sm text-ink outline-none focus:border-accent"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-3 top-3.5 text-ink-muted hover:text-ink"
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+          <PasswordField
+            key={showNameField ? 'new' : 'current'}
+            icon={<Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-ink-muted" />}
+            canGenerate={showNameField}
+            id="password"
+            name="password"
+            required
+            minLength={showNameField ? 10 : 6}
+            autoComplete={showNameField ? 'new-password' : 'current-password'}
+            placeholder={showNameField ? 'At least 10 characters' : 'Your password'}
+            className="w-full rounded-xl border border-line bg-card py-3 pl-9 pr-3 text-sm text-ink outline-none focus:border-accent"
+          />
         </div>
-
-        {showNameField && <SuggestPassword />}
 
         {isRegistering && <Turnstile busy={isPending} />}
 

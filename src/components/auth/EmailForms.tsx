@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { SuggestPassword } from '@/components/auth/SuggestPassword';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { requestPasswordReset, resendVerification, resetPassword, verifyEmail } from '@/modules/auth-email/actions';
 
 const ACTIONS = { forgot: requestPasswordReset, reset: resetPassword, verify: verifyEmail };
@@ -21,8 +21,7 @@ export function EmailForm({ kind, token }: { kind: keyof typeof ACTIONS; token?:
         <h1 className="text-lg font-bold">{TEXT[kind].title}</h1>
         {token && <input type="hidden" name="token" value={token} />}
         {kind === 'forgot' && <input name="email" type="email" required placeholder="Your email" className={field} />}
-        {kind === 'reset' && <input name="password" type="password" required minLength={10} autoComplete="new-password" placeholder="New password (10+ characters)" className={field} />}
-        {kind === 'reset' && <SuggestPassword />}
+        {kind === 'reset' && <PasswordField canGenerate name="password" required minLength={10} autoComplete="new-password" placeholder="New password (10+ characters)" className={field} />}
         {message && <p role="status" className="text-sm">{message}</p>}
         <button disabled={pending} className="w-full rounded-xl bg-accent py-3 text-sm font-bold text-accent-ink disabled:opacity-60">
           {pending ? 'Please wait...' : TEXT[kind].button}

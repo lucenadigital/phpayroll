@@ -50,6 +50,12 @@ async function GuardedAdminShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-surface text-ink">
       {org.isTrial && org.trialExpiresAt && <TrialBanner expiresAt={org.trialExpiresAt} />}
       {!org.isTrial && !user.emailVerifiedAt && <VerifyBanner email={user.email} />}
+      {org.deleteAfter && (
+        <p className="bg-red-600 px-4 py-2 text-center text-xs font-medium text-white">
+          This account will be deleted on {org.deleteAfter.toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' })}.{' '}
+          {user.role === 'ADMIN' && <Link href="/settings" className="font-bold underline">Cancel in Settings, Account</Link>}
+        </p>
+      )}
       <header className="sticky top-0 z-40 border-b border-line bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href={user.role === 'TIMEKEEPER' ? '/dtr' : '/payroll'} className="flex items-center gap-2 font-bold tracking-tight">

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useActionState } from 'react';
-import { SuggestPassword } from '@/components/auth/SuggestPassword';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { Turnstile } from '@/components/security/Turnstile';
 import { registerTrial } from '@/modules/demo/register-action';
 
@@ -20,12 +20,13 @@ export function RegisterTrialForm() {
 
   return (
     <form action={action} className="space-y-3">
-      {([['companyName', 'Company name', 'text'], ['fullName', 'Your name', 'text'], ['email', 'Email', 'email'], ['password', 'Password (10+ characters)', 'password']] as const)
+      {([['companyName', 'Company name', 'text'], ['fullName', 'Your name', 'text'], ['email', 'Email', 'email']] as const)
         .map(([name, label, type]) => (
           <input key={name} name={name} type={type} placeholder={label} aria-label={label} required className={field}
             value={fields[name]} onChange={(e) => setFields({ ...fields, [name]: e.target.value })} />
         ))}
-      <SuggestPassword />
+      <PasswordField canGenerate name="password" placeholder="Password (10+ characters)" aria-label="Password" required minLength={10}
+        autoComplete="new-password" className={field} value={fields.password} onChange={(e) => setFields({ ...fields, password: e.target.value })} />
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">What should we do with your trial data?</legend>
         {CHOICES.map(([value, label, hint]) => (

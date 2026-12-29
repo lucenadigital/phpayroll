@@ -7,8 +7,9 @@ import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole } from '@/modules/payroll/auth/session';
 import { OrgSettingsForm, AddHolidayForm } from '@/components/settings/SettingsForms';
 import { HolidayListTabs } from '@/components/settings/HolidayListTabs';
-import { Building2, CalendarDays, Database, Users } from 'lucide-react';
+import { Building2, CalendarDays, Database, UserX, Users } from 'lucide-react';
 import { SideTabs } from '@/components/ui/SideTabs';
+import { DeleteAccountCard } from '@/components/account/DeleteAccount';
 import { TrialDataCard } from '@/components/demo/TrialDataCard';
 import { UserManager } from '@/components/settings/UserManager';
 
@@ -106,7 +107,17 @@ async function SettingsContent() {
                 icon: <Database className="h-4 w-4" />,
                 content: <TrialDataCard orgId={admin.organizationId} />,
               }]
-            : []),
+            : [{
+                id: 'account',
+                label: 'Account',
+                icon: <UserX className="h-4 w-4" />,
+                content: (
+                  <DeleteAccountCard
+                    company={org.name}
+                    deleteOn={org.deleteAfter?.toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' }) ?? null}
+                  />
+                ),
+              }]),
         ]}
       />
     </main>

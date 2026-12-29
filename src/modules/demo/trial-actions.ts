@@ -9,6 +9,7 @@ import { createSession, getCurrentUser, requireRole } from '@/modules/payroll/au
 import seed from '@/data/demo-seed.json';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
 import { isHuman, visitorHash } from '@/modules/security/bot-check';
+import { purgeDueAccounts } from '@/modules/account/purge';
 import { readWorkspace, removeSamples } from './sample-plan';
 
 const TRIAL_MS = 7 * 86400_000;
@@ -35,6 +36,7 @@ export async function startTrial(formData: FormData) {
   const expired = await db.select({ id: organizations.id }).from(organizations)
     .where(and(eq(organizations.isTrial, true), lt(organizations.trialExpiresAt, new Date()))).limit(20);
   for (const o of expired) await deleteWorkspace(o.id);
+  await purgeDueAccounts();
   const [{ total }] = await db.select({ total: count() }).from(organizations).where(eq(organizations.isTrial, true));
   if (!mine && total >= MAX_TRIALS) redirect('/demo?error=full');
   const trialVisitor = await visitorHash();

@@ -9,6 +9,7 @@ import { getOrCreateDefaultOrg } from '../db/bootstrap';
 import { createSession, destroySession, hashPassword, verifyPassword, requireRole, AppRole } from '../auth/session';
 import { passwordProblem } from '../auth/password';
 import { BOT_MESSAGE, isHuman } from '@/modules/security/bot-check';
+import { purgeDueAccounts } from '@/modules/account/purge';
 import { sendLink } from '@/modules/auth-email/links';
 import { notifyNewRegistration } from '@/modules/notify/new-registration';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
@@ -35,6 +36,7 @@ const registerCompanySchema = z.object({
 });
 
 export async function loginAction(formData: FormData) {
+  await purgeDueAccounts();
   const input = loginSchema.safeParse({
     email: String(formData.get('email') || '').trim().toLowerCase(),
     password: String(formData.get('password') || ''),

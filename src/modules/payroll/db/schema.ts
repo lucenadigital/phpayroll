@@ -39,6 +39,7 @@ export const organizations = pgTable('organizations', {
   trialVisitor: varchar('trial_visitor', { length: 64 }), // hashed, for the trial limit
   isTrial: boolean('is_trial').default(false).notNull(),
   trialExpiresAt: timestamp('trial_expires_at', { withTimezone: true }),
+  deleteAfter: timestamp('delete_after', { withTimezone: true }), // account deletion requested by its admin
   sampleData: jsonb('sample_data').$type<SampleData>(), // what the trial was seeded with
   brandTheme: varchar('brand_theme', { length: 30 }).default('navy').notNull(),
   allowancesAreTaxable: boolean('allowances_are_taxable').default(false).notNull(),
