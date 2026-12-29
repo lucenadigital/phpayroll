@@ -4,8 +4,8 @@ import { headers } from 'next/headers';
 
 async function visitorIp() {
   const h = await headers();
-  // cf-connecting-ip is set by Cloudflare and cannot be faked there
-  return h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
+  // Set by Netlify. Other IP headers can be sent by the visitor, so they are not trusted.
+  return h.get('x-nf-client-connection-ip') ?? 'unknown';
 }
 
 /** A one-way code for the visitor, so raw IP addresses are never stored. */
@@ -18,9 +18,12 @@ export async function isHuman(formData: FormData) {
   if (!secret || !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) return true;
   const token = String(formData.get('cf-turnstile-response') ?? '');
   if (!token) return false;
+  const body = new URLSearchParams({ secret, response: token });
+  const ip = await visitorIp();
+  if (ip !== 'unknown') body.set('remoteip', ip);
   const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
     method: 'POST',
-    body: new URLSearchParams({ secret, response: token, remoteip: await visitorIp() }),
+    body,
   });
   return res.ok && ((await res.json()) as { success: boolean }).success;
 }
