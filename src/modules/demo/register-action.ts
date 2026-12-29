@@ -7,6 +7,7 @@ import { db, organizations, users } from '@/modules/payroll/db';
 import { hashPassword, requireRole } from '@/modules/payroll/auth/session';
 import { passwordProblem } from '@/modules/payroll/auth/password';
 import { sendLink } from '@/modules/auth-email/links';
+import { notifyNewRegistration } from '@/modules/notify/new-registration';
 import { BOT_MESSAGE, isHuman } from '@/modules/security/bot-check';
 import { emptyWorkspace, removeSamples } from './sample-plan';
 
@@ -43,6 +44,7 @@ export async function registerTrial(_prev: string, formData: FormData): Promise<
     .where(eq(organizations.id, org.id));
 
   await sendLink({ id: user.id, email }, 'VERIFY');
+  await notifyNewRegistration({ company: companyName, name: fullName, email });
 
   if (data === 'empty') await emptyWorkspace(org.id);
   else if (data === 'mine' && org.sampleData) await removeSamples(org.id, org.sampleData);

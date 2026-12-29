@@ -1,9 +1,11 @@
 import { desc, eq, inArray } from 'drizzle-orm';
-import { db, clientCompanies, clientSites, siteRateCards } from '@/modules/payroll/db';
+import { db, clientCompanies, clientSites, siteRateCards, dtrEntries } from '@/modules/payroll/db';
 import { getOrCreateDefaultOrg } from '@/modules/payroll/db/bootstrap';
 import { hasClientBilling } from '@/modules/payroll/db/features';
 import { requireRole } from '@/modules/payroll/auth/session';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { deleteClientCompany, deleteClientSite } from '@/modules/payroll/actions/sites';
 import { AddCompanyForm, AddSiteForm, UpdateRateForm } from '@/components/sites/SiteForms';
 
 export default async function SitesPage() {
@@ -31,6 +33,12 @@ export default async function SitesPage() {
     )
     .orderBy(desc(siteRateCards.effectiveDate));
 
+  const usedRows = await db
+    .selectDistinct({ siteId: dtrEntries.siteId })
+    .from(dtrEntries)
+    .where(eq(dtrEntries.organizationId, org.id));
+  const usedSites = new Set(usedRows.map((r) => r.siteId));
+
   const isAgency = hasClientBilling(org);
 
   return (
@@ -47,6 +55,25 @@ export default async function SitesPage() {
         <section className="rounded-xl border border-line bg-card p-4 shadow-xs">
           <h2 className="mb-3 text-sm font-semibold">1. Register Client Company</h2>
           <AddCompanyForm />
+          {companies.length > 0 && (
+            <ul className="mt-3 divide-y divide-line rounded-lg border border-line text-sm">
+              {companies.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span>{c.name}</span>
+                  {sites.some((s) => s.companyId === c.id) ? (
+                    <span className="text-xs text-ink-muted">Has posts</span>
+                  ) : (
+                    <form action={deleteClientCompany}>
+                      <input type="hidden" name="companyId" value={c.id} />
+                      <ConfirmButton message={`Delete ${c.name}?`} confirmLabel="Delete" className="text-xs font-semibold text-red-600">
+                        Delete
+                      </ConfirmButton>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -95,6 +122,14 @@ export default async function SitesPage() {
                   ))}
                 </div>
                 <UpdateRateForm siteId={site.id} />
+                {!usedSites.has(site.id) && (
+                  <form action={deleteClientSite}>
+                    <input type="hidden" name="siteId" value={site.id} />
+                    <ConfirmButton message={`Delete ${site.siteName}?`} confirmLabel="Delete" className="text-xs font-semibold text-red-600">
+                      Delete {isAgency ? 'post' : 'branch'}
+                    </ConfirmButton>
+                  </form>
+                )}
               </div>
             </SmoothCollapse>
           );

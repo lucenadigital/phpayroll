@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, clientCompanies, clientSites, siteRateCards } from '../db';
+import { db, clientCompanies, clientSites, siteRateCards, dtrEntries } from '../db';
 import { getOrCreateDefaultOrg } from '../db/bootstrap';
 import { hasClientBilling } from '../db/features';
 import { requireRole } from '../auth/session';
@@ -141,5 +141,30 @@ export async function addSiteRateCard(formData: FormData) {
   }
 
   await db.insert(siteRateCards).values(parsed);
+  revalidatePath('/sites');
+}
+
+// Only empty records can be deleted, so time records and payslips are never lost
+export async function deleteClientCompany(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
+  const org = await getOrCreateDefaultOrg();
+  const id = z.string().uuid().parse(formData.get('companyId'));
+  const [site] = await db.select({ id: clientSites.id }).from(clientSites)
+    .where(and(eq(clientSites.companyId, id), eq(clientSites.organizationId, org.id))).limit(1);
+  if (!site) {
+    await db.delete(clientCompanies).where(and(eq(clientCompanies.id, id), eq(clientCompanies.organizationId, org.id)));
+  }
+  revalidatePath('/sites');
+}
+
+export async function deleteClientSite(formData: FormData) {
+  await requireRole(['ADMIN', 'ACCOUNTANT']);
+  const org = await getOrCreateDefaultOrg();
+  const id = z.string().uuid().parse(formData.get('siteId'));
+  const [used] = await db.select({ id: dtrEntries.id }).from(dtrEntries)
+    .where(and(eq(dtrEntries.siteId, id), eq(dtrEntries.organizationId, org.id))).limit(1);
+  if (!used) {
+    await db.delete(clientSites).where(and(eq(clientSites.id, id), eq(clientSites.organizationId, org.id)));
+  }
   revalidatePath('/sites');
 }

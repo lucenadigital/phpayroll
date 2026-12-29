@@ -10,6 +10,7 @@ import { createSession, destroySession, hashPassword, verifyPassword, requireRol
 import { passwordProblem } from '../auth/password';
 import { BOT_MESSAGE, isHuman } from '@/modules/security/bot-check';
 import { sendLink } from '@/modules/auth-email/links';
+import { notifyNewRegistration } from '@/modules/notify/new-registration';
 import { PH_HOLIDAYS_2026_2027 } from '@/data/ph-holidays';
 
 const loginSchema = z.object({
@@ -162,6 +163,7 @@ export async function registerNewCompanyAction(formData: FormData) {
 
   await createSession(createdUser.id);
   await sendLink(createdUser, 'VERIFY');
+  await notifyNewRegistration({ company: parsed.companyName, name: parsed.fullName, email: parsed.email });
   redirect('/payroll');
 }
 
